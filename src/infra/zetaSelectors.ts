@@ -10,6 +10,7 @@ export const SLIDE_SELECTOR = '.swiper-slide';
 export const RIGHT_ALIGNED_SELECTOR = '.ml-auto';
 export const SNAPSHOT_LABEL = '스냅샷';
 
+export const CHAT_SELECTOR = '.chat';
 export const LINE_SELECTOR = '.chat p';
 // 아직 쓰는 중인 말풍선. 다 쓰면 안에 p가 생긴다.
 export const WRITING_SELECTOR = '.chat:not(:has(p))';

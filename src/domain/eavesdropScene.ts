@@ -107,7 +107,12 @@ export class EavesdropScene {
     return this.isArriving;
   }
 
-  private isExpectingReply(): boolean {
+  // 답변을 기다리는 중이거나, 답변이 아직 만들어지는 중인지
+  isReplyPending(): boolean {
+    return this.status === 'WAITING' || this.isArriving;
+  }
+
+  isExpectingReply(): boolean {
     return this.status === 'WAITING' || this.status === 'VEILED' || this.status === 'HEARD';
   }
 

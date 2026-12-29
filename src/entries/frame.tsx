@@ -8,6 +8,7 @@ import { App } from '@/presentation/App';
 import styles from '@/presentation/styles.css';
 
 const ZETA_ORIGIN = 'https://zeta-ai.io';
+const KEY_EVENTS = ['keydown', 'keypress', 'keyup'];
 
 function start() {
   const service = new EavesdropService(new ZetaChatInput(), new ZetaChatLog());
@@ -27,6 +28,8 @@ function createHost() {
   style.textContent = styles;
   const root = document.createElement('div');
   host.attachShadow({ mode: 'open' }).append(style, root);
+  // 문틈에서 누른 키가 제타로 전해지지 않게 한다.
+  KEY_EVENTS.forEach((name) => host.addEventListener(name, (event) => event.stopPropagation()));
   return { host, root };
 }
 

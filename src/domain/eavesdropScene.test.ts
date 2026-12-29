@@ -251,6 +251,34 @@ describe('답변이 만들어지는 동안', () => {
   });
 });
 
+describe('답변이 아직 끝나지 않았는지 물을 때', () => {
+  it('기다리는 중이거나 만들어지는 중이면 끝나지 않은 것이다', () => {
+    // given
+    const waitingScene = createWaitingScene();
+    const arrivingScene = createWaitingScene();
+    arrivingScene.arrive(createSpeeches(1));
+
+    // when
+    const results = [waitingScene.isReplyPending(), arrivingScene.isReplyPending()];
+
+    // then
+    expect(results).toEqual([true, true]);
+  });
+
+  it('답변이 끝났거나 문틈을 닫았으면 기다리지 않는다', () => {
+    // given
+    const veiledScene = createVeiledScene(1);
+    const closedScene = createWaitingScene();
+    closedScene.close();
+
+    // when
+    const results = [veiledScene.isReplyPending(), closedScene.isReplyPending()];
+
+    // then
+    expect(results).toEqual([false, false]);
+  });
+});
+
 describe('대사를 들을 때', () => {
   it('들을 줄이 남아 있으면 VEILED에 머문다', () => {
     // given

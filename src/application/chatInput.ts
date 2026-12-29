@@ -1,4 +1,5 @@
 export interface ChatInput {
+  isFound(): boolean;
   read(): string;
   append(sentence: string): void;
   replace(before: string, after: string): void;

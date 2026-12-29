@@ -30,10 +30,20 @@ function keepAttached(attach: () => void): void {
 
 function attachAboveChatInput(host: HTMLElement): void {
   const inputRow = document.querySelector(CHAT_INPUT_BOX_SELECTOR)?.parentElement;
-  if (!inputRow || host.parentElement === inputRow.parentElement) {
+  if (!inputRow) {
+    attachBelowLog(host);
     return;
   }
-  inputRow.before(host);
+  if (host.parentElement !== inputRow.parentElement) {
+    inputRow.before(host);
+  }
+}
+
+// 입력창을 찾지 못해도, 문장을 복사할 수 있도록 대화 목록 아래에 보여 준다.
+function attachBelowLog(host: HTMLElement): void {
+  if (!host.isConnected) {
+    document.querySelector(LOG_SELECTOR)?.after(host);
+  }
 }
 
 function attachBeside(host: HTMLElement, snapshot: HTMLButtonElement): void {

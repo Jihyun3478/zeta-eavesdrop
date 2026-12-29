@@ -5,6 +5,7 @@ import { enlargePhotoUrl } from './zetaPhoto';
 import {
   ACTION_TAG,
   ANSWER_SELECTOR,
+  CHAT_SELECTOR,
   LINE_SELECTOR,
   RIGHT_ALIGNED_SELECTOR,
   SLIDE_SELECTOR,
@@ -16,6 +17,8 @@ import {
 const VEILED_ATTRIBUTE = 'data-munteum-veiled';
 const LISTENING_ATTRIBUTE = 'data-munteum-listening';
 const CLARITY_PROPERTY = '--munteum-clarity';
+const HIDDEN_ATTRIBUTE = 'aria-hidden';
+const FULL_CLARITY = 1;
 
 export class ZetaMessage {
   constructor(private readonly element: HTMLElement) {}
@@ -36,8 +39,11 @@ export class ZetaMessage {
     return this.element.querySelector(RIGHT_ALIGNED_SELECTOR) !== null && !this.hasAnswer();
   }
 
-  veil(): void {
+  // clarities에는 이미 들은 줄이 얼마나 또렷한지 들어 있다. 나머지 줄은 모두 가린다.
+  veil(clarities: ReadonlyMap<number, number>): void {
     this.element.setAttribute(VEILED_ATTRIBUTE, '');
+    this.findSpeechLines().forEach((line, order) => this.showLine(line, clarities.get(order) ?? 0));
+    this.findChats().forEach((chat) => this.hideWhileWriting(chat));
   }
 
   focusLine(order: number): void {
@@ -54,13 +60,20 @@ export class ZetaMessage {
   }
 
   revealLine(order: number, clarity: number): void {
-    this.findSpeechLines().at(order)?.style.setProperty(CLARITY_PROPERTY, String(clarity));
+    const line = this.findSpeechLines().at(order);
+    if (line !== undefined) {
+      this.showLine(line, clarity);
+    }
   }
 
+  // 답변을 읽다가 오류가 났을 때도 드러낼 수 있도록, 이름과 대사를 읽지 않고 붙여 둔 표시만 지운다.
   reveal(): void {
     this.element.removeAttribute(VEILED_ATTRIBUTE);
     this.clearFocus();
-    this.findSpeechLines().forEach((line) => line.style.removeProperty(CLARITY_PROPERTY));
+    this.element.querySelectorAll<HTMLElement>(`${CHAT_SELECTOR}, ${LINE_SELECTOR}`).forEach((marked) => {
+      marked.style.removeProperty(CLARITY_PROPERTY);
+      marked.removeAttribute(HIDDEN_ATTRIBUTE);
+    });
   }
 
   readText(): string {
@@ -73,6 +86,28 @@ export class ZetaMessage {
         Speech.of(this.readSpeaker(line), this.readWords(line), this.readPhotoUrl(line)),
       ),
     );
+  }
+
+  private showLine(line: HTMLElement, clarity: number): void {
+    line.style.setProperty(CLARITY_PROPERTY, String(clarity));
+    if (clarity >= FULL_CLARITY) {
+      line.removeAttribute(HIDDEN_ATTRIBUTE);
+      return;
+    }
+    line.setAttribute(HIDDEN_ATTRIBUTE, 'true');
+  }
+
+  // 아직 쓰는 중인 말풍선에는 줄(p)이 없어서, 화면 낭독기가 미리 읽지 않도록 통째로 숨긴다.
+  private hideWhileWriting(chat: Element): void {
+    if (chat.matches(WRITING_SELECTOR) && chat.closest(SPEECH_BOX_SELECTOR) !== null) {
+      chat.setAttribute(HIDDEN_ATTRIBUTE, 'true');
+      return;
+    }
+    chat.removeAttribute(HIDDEN_ATTRIBUTE);
+  }
+
+  private findChats(): Element[] {
+    return [...this.findAnswer().querySelectorAll(CHAT_SELECTOR)];
   }
 
   // 행동 묘사만 있는 말풍선과 내레이션을 뺀, 엿들을 수 있는 줄

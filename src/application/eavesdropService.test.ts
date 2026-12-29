@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type SceneStatus } from '@/domain/eavesdropScene';
 import { createOpenSentence, createProbeSentence, MORE_SENTENCE } from '@/domain/sentence';
@@ -369,5 +369,127 @@ describe('닫았을 때', () => {
 
     // then
     expect(chatInput.read()).toBe('외투를 두고 왔네.');
+  });
+});
+
+describe('엿듣기가 도중에 끝날 때', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    service.open();
+    chatLog.send(OPEN_SENTENCE);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('답변에 대사가 없으면 말소리가 없었다고 알린다', () => {
+    // when
+    chatLog.finishReply(Speeches.from([]));
+
+    // then
+    expect(service.getState().notice).toBe('SILENT');
+    expect(status).toBe('IDLE');
+  });
+
+  it('화면을 읽지 못하면 모두 드러내고 실패했다고 알린다', () => {
+    // when
+    chatLog.failReading();
+
+    // then
+    expect(chatLog.isVeiled()).toBe(false);
+    expect(service.getState().notice).toBe('FAILED');
+    expect(status).toBe('IDLE');
+  });
+
+  it('60초 동안 글이 늘지 않으면 모두 드러내고 실패했다고 알린다', () => {
+    // when
+    vi.advanceTimersByTime(60_000);
+
+    // then
+    expect(chatLog.isVeiled()).toBe(false);
+    expect(service.getState().notice).toBe('FAILED');
+  });
+
+  it('60초가 넘게 걸려도 글이 계속 늘어나면 기다린다', () => {
+    // when
+    vi.advanceTimersByTime(50_000);
+    chatLog.growReply();
+    vi.advanceTimersByTime(50_000);
+
+    // then
+    expect(status).toBe('WAITING');
+  });
+
+  it('답변이 끝난 뒤에는 60초가 지나도 그대로 둔다', () => {
+    // given
+    chatLog.finishReply(SPEECHES);
+
+    // when
+    vi.advanceTimersByTime(60_000);
+
+    // then
+    expect(status).toBe('VEILED');
+  });
+
+  it('엿듣던 답변이 사라지면 아무 말 없이 평소로 돌아간다', () => {
+    // given
+    chatLog.finishReply(SPEECHES);
+
+    // when
+    chatLog.removeReply();
+
+    // then
+    expect(chatLog.isVeiled()).toBe(false);
+    expect(service.getState().notice).toBeUndefined();
+    expect(status).toBe('IDLE');
+  });
+
+  it('다시 엿듣기를 시작하면 앞서 알린 말은 사라진다', () => {
+    // given
+    chatLog.failReading();
+
+    // when
+    service.open();
+
+    // then
+    expect(service.getState().notice).toBeUndefined();
+  });
+});
+
+describe('문틈을 켜지 않았을 때', () => {
+  it('화면을 읽지 못해도 알리지 않는다', () => {
+    // when
+    chatLog.failReading();
+
+    // then
+    expect(service.getState().notice).toBeUndefined();
+  });
+});
+
+describe('입력창을 찾지 못했을 때', () => {
+  beforeEach(() => {
+    chatInput.disappear();
+  });
+
+  it('복사할 수 있도록 고른 문장을 알려 준다', () => {
+    // when
+    service.open();
+
+    // then
+    expect(service.getState().isInputMissing).toBe(true);
+    expect(service.getState().chosenSentence).toBe(OPEN_SENTENCE);
+    expect(status).toBe('READY');
+  });
+
+  it('닫으면 평소로 돌아간다', () => {
+    // given
+    service.open();
+
+    // when
+    service.close();
+
+    // then
+    expect(status).toBe('IDLE');
   });
 });

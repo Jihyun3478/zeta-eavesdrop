@@ -10,6 +10,9 @@ export class ZetaChatLog implements ChatLog {
   private log: Element | null = null;
   private sentIndex = NO_INDEX;
   private writingIndex = NO_INDEX;
+  // 다 만들어진 엿듣기 답변의 번호
+  private finishedIndex = NO_INDEX;
+  private writtenLength = 0;
   private arrivedCount = 0;
   private focusedOrder: number | undefined;
   private isVeiling = false;
@@ -19,10 +22,18 @@ export class ZetaChatLog implements ChatLog {
   private handleReplyRestarted: () => void = () => {};
   private handleReplyArrived: (speeches: Speeches) => void = () => {};
   private handleReplyFinished: (speeches: Speeches) => void = () => {};
+  private handleReplyGrown: () => void = () => {};
+  private handleReplyGone: () => void = () => {};
+  private handleReadFailed: () => void = () => {};
 
   constructor() {
-    const observer = new MutationObserver(() => this.checkChange());
-    observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ['class', 'disabled'] });
+    const observer = new MutationObserver(() => this.readChange());
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributeFilter: ['class', 'disabled'],
+    });
   }
 
   onSent(handler: (message: string) => void): void {
@@ -39,6 +50,18 @@ export class ZetaChatLog implements ChatLog {
 
   onReplyFinished(handler: (speeches: Speeches) => void): void {
     this.handleReplyFinished = handler;
+  }
+
+  onReplyGrown(handler: () => void): void {
+    this.handleReplyGrown = handler;
+  }
+
+  onReplyGone(handler: () => void): void {
+    this.handleReplyGone = handler;
+  }
+
+  onReadFailed(handler: () => void): void {
+    this.handleReadFailed = handler;
   }
 
   veil(): void {
@@ -71,6 +94,15 @@ export class ZetaChatLog implements ChatLog {
     this.findMessages().forEach((message) => message.reveal());
   }
 
+  // 제타의 화면이 바뀌어서 읽지 못하더라도, 가려 둔 글은 드러낼 수 있게 한다.
+  private readChange(): void {
+    try {
+      this.checkChange();
+    } catch {
+      this.handleReadFailed();
+    }
+  }
+
   private checkChange(): void {
     const messages = this.findMessages();
     if (messages.length === 0) {
@@ -79,13 +111,23 @@ export class ZetaChatLog implements ChatLog {
 
     const log = document.querySelector(LOG_SELECTOR);
     if (log !== this.log) {
-      this.log = log;
-      this.sentIndex = this.findLastMine(messages)?.getIndex() ?? NO_INDEX;
+      this.changeRoom(log, messages);
     }
 
     this.checkSent(messages);
+    this.checkGone(messages);
     this.checkReply(messages);
     this.veilNewReplies();
+  }
+
+  private changeRoom(log: Element | null, messages: ZetaMessage[]): void {
+    const isFirstRoom = this.log === null;
+    this.log = log;
+    this.sentIndex = this.findLastMine(messages)?.getIndex() ?? NO_INDEX;
+    this.finishedIndex = NO_INDEX;
+    if (!isFirstRoom) {
+      this.handleReplyGone();
+    }
   }
 
   private checkSent(messages: ZetaMessage[]): void {
@@ -94,8 +136,19 @@ export class ZetaChatLog implements ChatLog {
       return;
     }
     this.sentIndex = mine.getIndex();
+    this.finishedIndex = NO_INDEX;
     this.arrivedCount = 0;
     this.handleSent(mine.readText());
+  }
+
+  // hasAnswer()는 대화방의 마지막 답변만 true다. 그래서 위로 스크롤한 것과 답변이 사라진 것을 구분할 수 있다.
+  private checkGone(messages: ZetaMessage[]): void {
+    const last = messages[messages.length - 1];
+    if (this.finishedIndex === NO_INDEX || !last.hasAnswer() || last.getIndex() === this.finishedIndex) {
+      return;
+    }
+    this.finishedIndex = NO_INDEX;
+    this.handleReplyGone();
   }
 
   private checkReply(messages: ZetaMessage[]): void {
@@ -105,6 +158,7 @@ export class ZetaChatLog implements ChatLog {
     // 처음 받는 답변은 다 만들어진 뒤에야 hasAnswer()가 true가 된다.
     if (!last.hasAnswer()) {
       this.writingIndex = index;
+      this.checkGrown(last);
       this.checkArrived(last);
       return;
     }
@@ -112,6 +166,7 @@ export class ZetaChatLog implements ChatLog {
     // 다시 생성하는 답변은 만드는 동안에도 hasAnswer()가 true라서, 보내기 버튼이 꺼져 있는지로 알아본다.
     if (this.isSendButtonDisabled()) {
       this.startAgain(index);
+      this.checkGrown(last);
       this.checkArrived(last);
       return;
     }
@@ -121,6 +176,7 @@ export class ZetaChatLog implements ChatLog {
       return;
     }
     this.writingIndex = NO_INDEX;
+    this.finishedIndex = index;
     this.handleReplyFinished(last.readSpeeches());
   }
 
@@ -131,6 +187,15 @@ export class ZetaChatLog implements ChatLog {
     this.writingIndex = index;
     this.arrivedCount = 0;
     this.handleReplyRestarted();
+  }
+
+  private checkGrown(reply: ZetaMessage): void {
+    const length = reply.readText().length;
+    if (length === this.writtenLength) {
+      return;
+    }
+    this.writtenLength = length;
+    this.handleReplyGrown();
   }
 
   private checkArrived(reply: ZetaMessage): void {
@@ -160,8 +225,7 @@ export class ZetaChatLog implements ChatLog {
 
   // 답변이 끝나거나 멀리 스크롤하면 제타가 말풍선을 새로 만들어서, 들은 줄과 듣는 줄을 다시 표시해야 한다.
   private veilReply(reply: ZetaMessage): void {
-    reply.veil();
-    this.clarities.forEach((clarity, order) => reply.revealLine(order, clarity));
+    reply.veil(this.clarities);
     if (this.focusedOrder !== undefined) {
       reply.focusLine(this.focusedOrder);
     }

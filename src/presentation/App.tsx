@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { type EavesdropService } from '@/application/eavesdropService';
+import { type EavesdropService, type EavesdropState, type Notice } from '@/application/eavesdropService';
 
+import { CopyBox } from './CopyBox';
 import { Door } from './Door';
 import { MoodPicker } from './MoodPicker';
 import { SpeechList } from './SpeechList';
+
+const NOTICES: Record<Notice, string> = {
+  FAILED: '이번에는 엿듣지 못했어요',
+  SILENT: '말소리가 들리지 않았어요',
+};
+const NOTICE_MS = 4000;
 
 type AppProps = {
   service: EavesdropService;
@@ -14,27 +21,52 @@ type AppProps = {
 
 export function App({ service, buttonRoot }: AppProps) {
   const [state, setState] = useState(() => service.getState());
-  const { status, speeches, isReplyArriving, chosenSentence } = state;
-  const handleChoose = (sentence: string) => service.choose(sentence);
+  const { status, notice } = state;
 
   useEffect(() => {
     service.onChanged(setState);
   }, [service]);
 
-  if (status === 'IDLE') {
-    return createPortal(
-      <button className="open" onClick={() => service.open()}>
-        <DoorIcon />
-        <span className="label">
-          문틈<small>엿듣기</small>
-        </span>
-      </button>,
-      buttonRoot,
-    );
-  }
+  useEffect(() => {
+    if (notice === undefined) {
+      return;
+    }
+    const timer = setTimeout(() => service.close(), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [service, notice]);
+
+  return (
+    <>
+      {status === 'IDLE' && createPortal(<OpenButton onOpen={() => service.open()} />, buttonRoot)}
+      {(status !== 'IDLE' || notice !== undefined) && <Panel service={service} state={state} />}
+      <LastHeard state={state} />
+    </>
+  );
+}
+
+function OpenButton({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button className="open" onClick={onOpen}>
+      <DoorIcon />
+      <span className="label">
+        문틈<small>엿듣기</small>
+      </span>
+    </button>
+  );
+}
+
+type PanelProps = {
+  service: EavesdropService;
+  state: EavesdropState;
+};
+
+function Panel({ service, state }: PanelProps) {
+  const { status, speeches, isReplyArriving, chosenSentence, isInputMissing, notice } = state;
+  const handleChoose = (sentence: string) => service.choose(sentence);
 
   return (
     <section className="panel" data-status={status} aria-label="문틈">
+      {notice !== undefined && <Band title={NOTICES[notice]} />}
       {status === 'READY' && <MoodPicker chosenSentence={chosenSentence} onChoose={handleChoose} />}
       {status === 'VEILED' && <Door service={service} state={state} />}
       {status === 'WAITING' && <Band title="안에서 말소리가 들려요" />}
@@ -42,6 +74,7 @@ export function App({ service, buttonRoot }: AppProps) {
       {status === 'HEARD' && !isReplyArriving && (
         <SpeechList speeches={speeches} chosenSentence={chosenSentence} onChoose={handleChoose} />
       )}
+      {isInputMissing && chosenSentence !== '' && <CopyBox key={chosenSentence} sentence={chosenSentence} />}
       <button className="close" aria-label="문틈 닫기" onClick={() => service.close()}>
         <CloseIcon />
       </button>
@@ -49,9 +82,19 @@ export function App({ service, buttonRoot }: AppProps) {
   );
 }
 
+// 화면에는 보이지 않고, 방금 들은 줄을 화면 낭독기로 읽어 준다.
+function LastHeard({ state }: { state: EavesdropState }) {
+  const speech = state.speeches.find(state.heardCount - 1);
+  return (
+    <div className="voice" aria-live="polite">
+      {speech && `${speech.getSpeaker()}: ${speech.getWords()}`}
+    </div>
+  );
+}
+
 function Band({ title }: { title: string }) {
   return (
-    <div className="band">
+    <div className="band" role="status">
       <GapIcon />
       <b>{title}</b>
     </div>

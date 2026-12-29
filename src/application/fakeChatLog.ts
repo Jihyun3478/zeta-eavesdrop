@@ -10,6 +10,9 @@ export class FakeChatLog implements ChatLog {
   private handleReplyRestarted: () => void = () => {};
   private handleReplyArrived: (speeches: Speeches) => void = () => {};
   private handleReplyFinished: (speeches: Speeches) => void = () => {};
+  private handleReplyGrown: () => void = () => {};
+  private handleReplyGone: () => void = () => {};
+  private handleReadFailed: () => void = () => {};
 
   onSent(handler: (message: string) => void): void {
     this.handleSent = handler;
@@ -25,6 +28,18 @@ export class FakeChatLog implements ChatLog {
 
   onReplyFinished(handler: (speeches: Speeches) => void): void {
     this.handleReplyFinished = handler;
+  }
+
+  onReplyGrown(handler: () => void): void {
+    this.handleReplyGrown = handler;
+  }
+
+  onReplyGone(handler: () => void): void {
+    this.handleReplyGone = handler;
+  }
+
+  onReadFailed(handler: () => void): void {
+    this.handleReadFailed = handler;
   }
 
   veil(): void {
@@ -65,6 +80,18 @@ export class FakeChatLog implements ChatLog {
 
   arriveReply(speeches: Speeches): void {
     this.handleReplyArrived(speeches);
+  }
+
+  growReply(): void {
+    this.handleReplyGrown();
+  }
+
+  removeReply(): void {
+    this.handleReplyGone();
+  }
+
+  failReading(): void {
+    this.handleReadFailed();
   }
 
   finishReply(speeches: Speeches): void {
