@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { type EavesdropService, type EavesdropState } from '@/application/eavesdropService';
+import { type EavesdropService } from '@/application/eavesdropService';
 
 import { Door } from './Door';
 import { MoodPicker } from './MoodPicker';
+import { SpeechList } from './SpeechList';
 
 type AppProps = {
   service: EavesdropService;
@@ -13,7 +14,8 @@ type AppProps = {
 
 export function App({ service, buttonRoot }: AppProps) {
   const [state, setState] = useState(() => service.getState());
-  const { status } = state;
+  const { status, speeches, isReplyArriving, chosenSentence } = state;
+  const handleChoose = (sentence: string) => service.choose(sentence);
 
   useEffect(() => {
     service.onChanged(setState);
@@ -33,13 +35,12 @@ export function App({ service, buttonRoot }: AppProps) {
 
   return (
     <section className="panel" data-status={status} aria-label="문틈">
-      {status === 'READY' && <MoodPicker selectedMood={state.mood} onChoose={(mood) => service.chooseMood(mood)} />}
+      {status === 'READY' && <MoodPicker chosenSentence={chosenSentence} onChoose={handleChoose} />}
       {status === 'VEILED' && <Door service={service} state={state} />}
-      {(status === 'WAITING' || status === 'HEARD') && (
-        <div className="band">
-          <GapIcon />
-          <b>{getTitle(state)}</b>
-        </div>
+      {status === 'WAITING' && <Band title="안에서 말소리가 들려요" />}
+      {status === 'HEARD' && isReplyArriving && <Band title="남은 대사도 바로 보여요" />}
+      {status === 'HEARD' && !isReplyArriving && (
+        <SpeechList speeches={speeches} chosenSentence={chosenSentence} onChoose={handleChoose} />
       )}
       <button className="close" aria-label="문틈 닫기" onClick={() => service.close()}>
         <CloseIcon />
@@ -48,14 +49,13 @@ export function App({ service, buttonRoot }: AppProps) {
   );
 }
 
-function getTitle({ status, isReplyArriving }: EavesdropState): string {
-  if (status === 'WAITING') {
-    return '안에서 말소리가 들려요';
-  }
-  if (isReplyArriving) {
-    return '남은 대사도 바로 보여요';
-  }
-  return '다 들었어요';
+function Band({ title }: { title: string }) {
+  return (
+    <div className="band">
+      <GapIcon />
+      <b>{title}</b>
+    </div>
+  );
 }
 
 function DoorIcon() {

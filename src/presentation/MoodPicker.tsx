@@ -1,4 +1,4 @@
-import { type Mood } from '@/domain/sentence';
+import { createOpenSentence, type Mood } from '@/domain/sentence';
 
 const MOODS: { mood: Mood; label: string }[] = [
   { mood: 'FREE', label: '자유롭게' },
@@ -9,21 +9,29 @@ const MOODS: { mood: Mood; label: string }[] = [
 ];
 
 type MoodPickerProps = {
-  selectedMood: Mood;
-  onChoose: (mood: Mood) => void;
+  chosenSentence: string;
+  onChoose: (sentence: string) => void;
 };
 
-export function MoodPicker({ selectedMood, onChoose }: MoodPickerProps) {
+export function MoodPicker({ chosenSentence, onChoose }: MoodPickerProps) {
   return (
     <div className="picker">
       <b>어떤 이야기를 엿들을까요?</b>
       <span className="hint">보내면 엿듣기가 시작돼요</span>
       <div className="moods">
-        {MOODS.map(({ mood, label }) => (
-          <button key={mood} className="mood" aria-pressed={mood === selectedMood} onClick={() => onChoose(mood)}>
-            {label}
-          </button>
-        ))}
+        {MOODS.map(({ mood, label }) => {
+          const sentence = createOpenSentence(mood);
+          return (
+            <button
+              key={mood}
+              className="mood"
+              aria-pressed={sentence === chosenSentence}
+              onClick={() => onChoose(sentence)}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

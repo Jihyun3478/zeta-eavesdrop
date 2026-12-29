@@ -12,6 +12,6 @@ export class FakeChatInput implements ChatInput {
   }
 
   replace(before: string, after: string): void {
-    this.message = this.message.replace(before, after);
+    this.message = this.message.replace(before, () => after);
   }
 }

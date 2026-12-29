@@ -71,3 +71,14 @@ it('아직 도착하지 않은 대사를 찾으면 undefined를 준다', () => {
   // then
   expect(next).toBeUndefined();
 });
+
+it('대사를 들은 순서대로 하나씩 바꿀 수 있다', () => {
+  // given
+  const speeches = Speeches.from([Speech.of('도하', '방금 표정 봤어?'), Speech.of('서윤', '나는 믿어.')]);
+
+  // when
+  const lines = speeches.map((speech, order) => `${order}. ${speech.getSpeaker()}`);
+
+  // then
+  expect(lines).toEqual(['0. 도하', '1. 서윤']);
+});

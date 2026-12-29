@@ -35,6 +35,10 @@ export class Speeches {
     return this.speeches[order];
   }
 
+  map<T>(convert: (speech: Speech, order: number) => T): T[] {
+    return this.speeches.map(convert);
+  }
+
   count(): number {
     return this.speeches.length;
   }

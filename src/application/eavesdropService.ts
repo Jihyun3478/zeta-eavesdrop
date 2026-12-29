@@ -1,5 +1,5 @@
 import { EavesdropScene, type SceneStatus } from '@/domain/eavesdropScene';
-import { createOpenSentence, DEFAULT_MOOD, isEavesdropping, type Mood } from '@/domain/sentence';
+import { createOpenSentence, DEFAULT_MOOD, isEavesdropping } from '@/domain/sentence';
 import { type Speeches } from '@/domain/speeches';
 
 import { type ChatInput } from './chatInput';
@@ -13,12 +13,13 @@ export type EavesdropState = {
   speeches: Speeches;
   heardCount: number;
   isReplyArriving: boolean;
-  mood: Mood;
+  chosenSentence: string;
 };
 
 export class EavesdropService {
   private readonly scene = new EavesdropScene();
-  private mood = DEFAULT_MOOD;
+  // 문틈이 입력창에 넣은 문장. 넣은 것이 없으면 비어 있다.
+  private chosenSentence = '';
   private handleChanged: (state: EavesdropState) => void = () => {};
 
   constructor(
@@ -41,23 +42,25 @@ export class EavesdropService {
       speeches: this.scene.getSpeeches(),
       heardCount: this.scene.getHeardCount(),
       isReplyArriving: this.scene.isReplyArriving(),
-      mood: this.mood,
+      chosenSentence: this.chosenSentence,
     };
   }
 
   open(): void {
-    this.mood = DEFAULT_MOOD;
-    this.chatInput.append(createOpenSentence(this.mood));
+    this.choose(createOpenSentence(DEFAULT_MOOD));
     this.scene.prepare();
     this.applyStatus();
   }
 
-  chooseMood(mood: Mood): void {
-    if (mood === this.mood) {
-      return;
+  // 입력창에 넣는 문장은 하나뿐이라, 앞서 넣은 문장이 있으면 새 문장으로 바꾼다.
+  // 유저가 그 문장을 고쳤거나 지웠다면 건드리지 않고 뒤에 붙인다.
+  choose(sentence: string): void {
+    if (this.isChosenSentenceKept()) {
+      this.chatInput.replace(this.chosenSentence, sentence);
+    } else {
+      this.chatInput.append(sentence);
     }
-    this.changeSentence(createOpenSentence(this.mood), createOpenSentence(mood));
-    this.mood = mood;
+    this.chosenSentence = sentence;
     this.applyStatus();
   }
 
@@ -83,24 +86,20 @@ export class EavesdropService {
   close(): void {
     this.scene.close();
     this.applyStatus();
-    this.chatInput.replace(createOpenSentence(this.mood), '');
-  }
-
-  // 유저가 문장을 이미 고쳤다면 건드리지 않고 뒤에 붙인다.
-  private changeSentence(before: string, after: string): void {
-    if (this.chatInput.read().includes(before)) {
-      this.chatInput.replace(before, after);
-      return;
-    }
-    this.chatInput.append(after);
+    this.removeChosenSentence();
   }
 
   private send(message: string): void {
+    this.chosenSentence = '';
     this.scene.send(isEavesdropping(message));
     this.applyStatus();
   }
 
   private restart(): void {
+    // 다시 생성하면 고른 말이 답변에서 사라지므로, 그 말로 만든 문장도 지운다.
+    if (this.scene.isHeard()) {
+      this.removeChosenSentence();
+    }
     this.scene.regenerate();
     this.applyStatus();
   }
@@ -113,6 +112,17 @@ export class EavesdropService {
   private receive(speeches: Speeches): void {
     this.scene.receive(speeches);
     this.applyStatus();
+  }
+
+  private isChosenSentenceKept(): boolean {
+    return this.chosenSentence !== '' && this.chatInput.read().includes(this.chosenSentence);
+  }
+
+  private removeChosenSentence(): void {
+    if (this.isChosenSentenceKept()) {
+      this.chatInput.replace(this.chosenSentence, '');
+    }
+    this.chosenSentence = '';
   }
 
   private applyStatus(): void {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { type SceneStatus } from '@/domain/eavesdropScene';
-import { createOpenSentence, MORE_SENTENCE } from '@/domain/sentence';
+import { createOpenSentence, createProbeSentence, MORE_SENTENCE } from '@/domain/sentence';
 import { Speech } from '@/domain/speech';
 import { Speeches } from '@/domain/speeches';
 
@@ -200,28 +200,31 @@ describe('답변이 만들어지는 동안', () => {
   });
 });
 
-describe('엿들을 분위기를 고를 때', () => {
+describe('입력창에 넣을 문장을 고를 때', () => {
+  const WORRY_SENTENCE = createOpenSentence('WORRY');
+  const SECRET_SENTENCE = createOpenSentence('SECRET');
+
   beforeEach(() => {
     service.open();
   });
 
-  it('고르지 않으면 자유롭게 이야기하는 문장이 들어 있다', () => {
-    // when
-    const message = chatInput.read();
-
-    // then
-    expect(message).toBe(OPEN_SENTENCE);
-    expect(service.getState().mood).toBe('FREE');
-  });
-
   it('여러 번 골라도 마지막에 고른 문장 하나만 남는다', () => {
     // when
-    service.chooseMood('WORRY');
-    service.chooseMood('SECRET');
+    service.choose(WORRY_SENTENCE);
+    service.choose(SECRET_SENTENCE);
 
     // then
-    expect(chatInput.read()).toBe(createOpenSentence('SECRET'));
-    expect(service.getState().mood).toBe('SECRET');
+    expect(chatInput.read()).toBe(SECRET_SENTENCE);
+    expect(service.getState().chosenSentence).toBe(SECRET_SENTENCE);
+  });
+
+  it('같은 문장을 다시 골라도 하나만 남는다', () => {
+    // when
+    service.choose(WORRY_SENTENCE);
+    service.choose(WORRY_SENTENCE);
+
+    // then
+    expect(chatInput.read()).toBe(WORRY_SENTENCE);
   });
 
   it('유저가 고친 문장은 지우지 않고 새 문장을 뒤에 붙인다', () => {
@@ -229,21 +232,88 @@ describe('엿들을 분위기를 고를 때', () => {
     chatInput.replace(OPEN_SENTENCE, '*내가 고친 문장*');
 
     // when
-    service.chooseMood('WORRY');
+    service.choose(WORRY_SENTENCE);
 
     // then
-    expect(chatInput.read()).toBe(`*내가 고친 문장*${createOpenSentence('WORRY')}`);
+    expect(chatInput.read()).toBe(`*내가 고친 문장*${WORRY_SENTENCE}`);
   });
 
   it('닫으면 고른 문장을 지운다', () => {
     // given
-    service.chooseMood('COMPLAINT');
+    service.choose(WORRY_SENTENCE);
 
     // when
     service.close();
 
     // then
     expect(chatInput.read()).toBe('');
+  });
+
+  it('유저가 고친 문장은 닫아도 지우지 않는다', () => {
+    // given
+    chatInput.replace(OPEN_SENTENCE, '*내가 고친 문장*');
+
+    // when
+    service.close();
+
+    // then
+    expect(chatInput.read()).toBe('*내가 고친 문장*');
+  });
+});
+
+describe('다 듣고 이야기로 돌아갈 때', () => {
+  const PROBE_SENTENCE = createProbeSentence(SPEECHES.get(0));
+
+  beforeEach(() => {
+    service.open();
+    chatInput.replace(OPEN_SENTENCE, '');
+    chatLog.send(OPEN_SENTENCE);
+    chatLog.finishReply(SPEECHES);
+    service.hearAll();
+  });
+
+  it('들은 말을 고르면 떠보기 문장이 들어간다', () => {
+    // when
+    service.choose(PROBE_SENTENCE);
+
+    // then
+    expect(chatInput.read()).toBe(PROBE_SENTENCE);
+    expect(status).toBe('HEARD');
+  });
+
+  it('떠보기를 골랐다가 조금 더 듣기를 고르면 문장이 바뀐다', () => {
+    // given
+    service.choose(PROBE_SENTENCE);
+
+    // when
+    service.choose(MORE_SENTENCE);
+
+    // then
+    expect(chatInput.read()).toBe(MORE_SENTENCE);
+  });
+
+  it('떠보기 문장을 보내면 엿듣기가 끝난다', () => {
+    // given
+    service.choose(PROBE_SENTENCE);
+
+    // when
+    chatLog.send(PROBE_SENTENCE);
+
+    // then
+    expect(status).toBe('IDLE');
+    expect(service.getState().chosenSentence).toBe('');
+  });
+
+  it('답변을 다시 생성하면 사라진 말로 만든 문장을 지운다', () => {
+    // given
+    service.choose(PROBE_SENTENCE);
+
+    // when
+    chatLog.restartReply();
+
+    // then
+    expect(chatInput.read()).toBe('');
+    expect(status).toBe('WAITING');
   });
 });
 

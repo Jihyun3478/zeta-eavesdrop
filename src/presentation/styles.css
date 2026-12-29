@@ -7,6 +7,7 @@
   --text: #ffffff;
   --dim: #a1a1a2;
   --focus: #b9a8ff;
+  --mine: #604ece;
   --glow-light: #8f73ff;
   --glow-deep: #5f2cf5;
 
@@ -164,7 +165,7 @@ button:focus-visible {
 }
 
 .mood[aria-pressed='true'] {
-  background: #604ece;
+  background: var(--mine);
 }
 
 /* 문이 있는 화면. 평소에는 14도, 듣는 동안에는 얼굴이 보이도록 76도 열린다. */
@@ -395,6 +396,68 @@ button:focus-visible {
 
 .soft.plain:hover {
   color: var(--text);
+}
+
+/* 들은 말. 제타의 추천 답변처럼, 누르면 입력창에 들어가는 카드로 보여 준다. */
+.after p {
+  margin: 0;
+  padding: 16px 60px 12px 18px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 236px;
+  padding: 2px 12px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.line {
+  flex: none;
+  min-height: 44px;
+  padding: 9px 16px 11px;
+  border-radius: 18px 0 18px 18px;
+  background: var(--raised);
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.line:hover {
+  background: #333334;
+}
+
+.line b {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.line[aria-pressed='true'],
+.foot .soft[aria-pressed='true'] {
+  background: var(--mine);
+}
+
+.line[aria-pressed='true'] b {
+  color: #dedaf8;
+}
+
+.foot {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid #2f2f31;
+}
+
+.foot .soft {
+  flex: 1;
+  padding: 0 8px;
 }
 
 @media (max-width: 420px) {
