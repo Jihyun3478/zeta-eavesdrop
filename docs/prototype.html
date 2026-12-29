@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>문틈 시제품</title>
+<!--
+  문틈(zeta-eavesdrop) 시제품. 화면, 문구, 모션의 기준이다.
+  - 가짜 대화방이다. 답변은 REPLIES에 미리 적은 글이고, 실제로는 제타가 답한다.
+  - 실제 확장에 옮길 것: 문틈 버튼(.open), 패널(.panel), 가리기 방식(.veil), MOTION 값, SENTENCES, 상태 이름.
+  - 옮기지 않을 것: 대화방(.room, .log, .input), 자리만 채운 제타 버튼(.fake), 위쪽 비교 버튼(.tuner), REPLIES, 전송 처리.
+-->
+<style>
+/* 제타 화면 캡처에서 잰 색. 보라는 제타처럼 아껴 쓴다: 고른 말, 보내기, 그리고 문틈으로 새는 빛 */
+:root{--bg:#151516;--card:#212122;--raised:#2c2c2d;--chip:#383838;--press:#48484a;--line:#2f2f31;--text:#fff;--dim:#a1a1a2;--mine:#604ece;--send:#5f2cf5;--light:#8f73ff;--focus:#b9a8ff}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0b0c;color:var(--text);font:15px/1.55 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 12px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.input:focus-within{box-shadow:0 0 0 1px var(--press)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* ----- 시제품 전용: 비교 버튼과 가짜 대화방 ----- */
+.tuner{width:100%;max-width:560px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--dim);font-size:13px}
+.tuner button{border:1px solid var(--line);border-radius:999px;padding:0 13px;min-height:36px}
+.tuner button[aria-pressed=true]{background:var(--text);color:#151516}
+#state{margin-left:auto}
+.room{width:100%;max-width:560px;height:800px;background:var(--bg);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;overflow:hidden}
+.top{padding:14px 16px;border-bottom:1px solid var(--card);font-weight:600}
+.log{flex:1;overflow:auto;padding:18px 16px;display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth}
+.log p{margin:0;white-space:pre-wrap}
+.log em{color:#bcbcbd}
+.nar{display:flex;gap:10px}
+.nar svg{flex:none;margin-top:5px}
+.cast{display:grid;grid-template-columns:36px 1fr;column-gap:9px;justify-items:start}
+.face{grid-row:span 2;width:36px;height:36px;border-radius:50%;background:var(--chip);display:grid;place-items:center;font-size:13px;font-weight:600;color:#d6d6d8}
+.who{font-size:13px;color:var(--dim);margin-bottom:4px;line-height:1.4}
+.bub{background:var(--card);border-radius:0 18px 18px 18px;padding:10px 15px;max-width:94%;transition:background .2s}
+.me{align-self:flex-end;background:var(--mine);border-radius:18px 0 18px 18px;max-width:82%}
+.me em{color:#d6d0f5}
+.dock{padding:0 12px 12px}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.fake{color:#d6d6d8}
+.ring{flex:none;width:32px;height:32px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center}
+.ring:first-of-type{margin-left:auto}
+.input{display:flex;align-items:flex-end;gap:10px;background:var(--card);border-radius:24px;padding:8px 8px 8px 20px}
+textarea{flex:1;min-width:0;background:none;border:0;color:var(--text);font:inherit;resize:none;height:32px;max-height:132px;padding:4px 0;outline:none}
+textarea::placeholder{color:var(--dim)}
+.send{width:32px;height:32px;border-radius:50%;background:var(--send);flex:none;display:grid;place-items:center}
+
+/* ----- 여기부터 실제 확장에 옮긴다 ----- */
+/* 가리기: 글자색을 지우고 그림자만 남긴다. 행동 묘사(em)는 자기 색이 있어 그대로 보인다 */
+.veil{--v:1;color:rgba(255,255,255,calc(1 - var(--v)));text-shadow:0 0 calc(var(--v)*9px) rgba(255,255,255,calc(var(--v)*.8));user-select:none;-webkit-user-select:none}
+.veil em{text-shadow:none}
+.now{background:#333334}
+/* 시작 버튼: 제타의 "스냅샷 15피스"와 같은 외곽선 알약. 보이는 높이는 32px, 눌리는 높이는 44px */
+.pill{position:relative;display:flex;align-items:center;gap:6px;height:32px;padding:0 13px 0 10px;border:1px solid var(--line);border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap}
+.pill small{font-size:12px;font-weight:400;color:var(--dim)}
+.open::after{content:"";position:absolute;inset:-7px 0}
+.open:hover{background:var(--card)}
+.open:active{background:var(--raised)}
+.open[hidden]{display:none}
+/* 패널: 제타의 플러그인 창과 같은 면. 보내기 전에는 얇은 띠, 답변이 오면 문이 보이는 높이로 커진다 */
+.panel{position:relative;background:var(--card);border-radius:20px;margin-bottom:12px;overflow:hidden;--a:0deg;--glow:0}
+.panel[hidden],.stage[hidden],.after[hidden]{display:none}
+.stage{position:relative;height:56px;transition:height .32s cubic-bezier(.2,.7,.2,1)}
+.x{position:absolute;right:6px;top:6px;z-index:4;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--dim)}
+.x:hover{color:var(--text)}
+.x:active{background:var(--raised)}
+.mini{position:absolute;left:18px;top:17px}
+.say{word-break:keep-all;position:absolute;left:50px;right:56px;top:16px;z-index:2;pointer-events:none}
+.say b{display:block;font-size:15px;line-height:24px;font-weight:600}
+.say span{display:block;color:#c4c4c6;font-size:14px;line-height:1.45}
+.panel[data-state=WAITING] .mini .slit{animation:breathe 1.6s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.3}}
+/* 문 */
+.door,.act{visibility:hidden}
+.panel[data-state=VEILED]{--a:14deg;--glow:.35}
+.panel[data-state=VEILED].hold{--a:62deg;--glow:1}
+.panel[data-state=VEILED] .stage{height:188px}
+.panel[data-state=VEILED] .door,.panel[data-state=VEILED] .act{visibility:visible}
+.panel[data-state=VEILED] .mini{display:none}
+.panel[data-state=VEILED] .say{left:180px;top:24px;right:52px}
+.panel[data-state=VEILED] .say b{font-size:19px;line-height:1.35;font-weight:700;margin-bottom:4px}
+.door{position:absolute;inset:0;width:100%;z-index:1;touch-action:none;user-select:none;-webkit-user-select:none}
+.door:focus-visible{outline-offset:-3px;border-radius:20px}
+.spill{position:absolute;inset:0;background:linear-gradient(97deg,var(--send) 24%,transparent 74%);clip-path:polygon(140px 164px,24px 164px,64px 100%,400px 100%);opacity:calc(var(--glow)*.8);transition:opacity .34s}
+.frame{position:absolute;left:24px;top:20px;bottom:24px;width:122px;perspective:560px;background:var(--light);box-shadow:0 0 0 4px var(--chip),0 0 calc(var(--glow)*64px) calc(var(--glow)*4px) #5f2cf566;transition:box-shadow .34s}
+.frame::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 74% 42%,#f1edff,#b3a0ff 42%,var(--send) 105%)}
+.leaf{position:absolute;inset:0;background:var(--raised);transform-origin:0 50%;transform:rotateY(var(--a));transition:transform .34s cubic-bezier(.2,.7,.2,1)}
+.leaf::before{content:"";position:absolute;left:16px;right:26px;top:16px;bottom:16px;background:linear-gradient(var(--card),var(--card)) 0 0/100% 40% no-repeat,linear-gradient(var(--card),var(--card)) 0 100%/100% 50% no-repeat}
+.leaf::after{content:"";position:absolute;right:9px;top:50%;width:8px;height:8px;border-radius:50%;background:var(--dim)}
+/* 틈으로는 지금 말하는 한 사람만 보인다 */
+.folk{position:absolute;right:6px;bottom:0;width:54px;height:108px;opacity:0;transition:opacity .2s}
+.hold .folk{opacity:1}
+.folk::before,.folk::after{content:"";position:absolute;background:#1a1330}
+.folk::before{left:16px;top:6px;width:24px;height:28px;border-radius:50%}
+.folk::after{left:2px;right:0;top:37px;bottom:0;border-radius:23px 21px 0 0}
+.folk.k1{height:96px}.folk.k1::before{border-radius:50% 50% 38% 38%;width:30px;height:35px;left:13px;top:3px}
+.folk.k2{height:86px;width:60px}.folk.k2::before{left:19px;box-shadow:0 -13px 0 -7px #1a1330}
+.folk.in{animation:lean .36s cubic-bezier(.2,.7,.2,1)}
+@keyframes lean{from{transform:translateX(-16px);opacity:0}}
+.act{position:absolute;left:180px;bottom:20px;z-index:3;display:flex;gap:8px}
+.soft{min-height:44px;padding:0 16px;border-radius:999px;background:var(--chip);font-size:14px;font-weight:600;white-space:nowrap}
+.soft:hover{background:var(--press)}
+.soft.plain{background:none;color:#c4c4c6;padding:0 8px}
+.soft.plain:hover{color:var(--text)}
+/* 들은 말: 제타의 추천 답변과 같은 카드. 누르면 입력창에 들어간다는 뜻이 같다 */
+.after>p{margin:0;padding:16px 60px 12px 18px;font-weight:600;line-height:24px}
+.lines{max-height:236px;overflow:auto;padding:2px 12px 12px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.lines button{flex:none;text-align:left;background:var(--raised);border-radius:18px 0 18px 18px;padding:9px 16px 11px;min-height:44px}
+.lines button:hover{background:#333334}
+.lines b{display:block;font-size:12px;line-height:1.5;font-weight:400;color:var(--dim)}
+.lines button[aria-pressed=true]{background:var(--mine)}
+.lines button[aria-pressed=true] b{color:#dedaf8}
+.foot{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.foot .soft{flex:1;padding:0 8px}
+.foot .soft[aria-pressed=true]{background:var(--mine)}
+@media (max-width:420px){.room{height:740px}.ring:first-of-type{display:none}.ring{margin-left:auto}.frame{left:16px;width:92px}.spill{clip-path:polygon(104px 164px,16px 164px,46px 100%,300px 100%)}
+.panel[data-state=VEILED] .say{left:126px;right:42px}.panel[data-state=VEILED] .say b{font-size:15px}.act{left:126px;gap:2px}.act .soft:not(.plain){padding:0 13px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="tuner" role="group" aria-label="듣는 속도 비교">
+  <span>듣는 속도</span>
+  <button data-p="0.65" aria-pressed="false">빠르게</button>
+  <button data-p="1" aria-pressed="true">기본</button>
+  <button data-p="1.5" aria-pressed="false">느리게</button>
+  <button id="reset">처음부터</button>
+  <span id="state"></span>
+</div>
+<main class="room">
+  <div class="top">안개 등대의 하숙집</div>
+  <div class="log" id="log"></div>
+  <div class="dock">
+    <section class="panel" id="panel" hidden aria-label="문틈">
+      <div class="stage" id="stage">
+        <button class="door" id="door"><span class="spill"></span><span class="frame"><span class="folk" id="folk"></span><span class="leaf"></span></span></button>
+        <svg class="mini" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 2h14v18H4z" fill="#48484a"/><path class="slit" d="M13.5 2H18v18h-4.5z" fill="#8f73ff"/></svg>
+        <div class="say"><b id="title"></b><span id="hint"></span></div>
+        <div class="act"><button class="soft" id="auto">계속 듣기</button><button class="soft plain" id="all">한 번에 보기</button></div>
+      </div>
+      <div class="after" id="after" hidden>
+        <p>마음에 걸리는 말로 떠보기</p>
+        <div class="lines" id="lines"></div>
+        <div class="foot"><button class="soft" id="more" aria-pressed="false">조금 더 듣기</button><button class="soft" id="back" aria-pressed="false">모른 척 돌아가기</button></div>
+      </div>
+      <button class="x" id="close" aria-label="문틈 닫기"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14"/></svg></button>
+    </section>
+    <div class="bar">
+      <span class="pill fake" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M3 2h10a2 2 0 012 2v8a2 2 0 01-2 2H3a2 2 0 01-2-2V4a2 2 0 012-2zm0 9.5h10L9.7 7 7.4 10 5.8 8z"/></svg>스냅샷 <small>15피스</small></span>
+      <button class="pill open" id="open"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.5 1h11v14h-2V3h-1.6v12H2.5z"/></svg>문틈 <small>엿듣기</small></button>
+      <i class="ring fake" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M2 11.5V14h2.5l7-7L9 4.5zM10 3.5L12.5 6 14 4.5 11.5 2z"/></svg></i>
+      <i class="ring fake" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 4.5A6 6 0 112 9M3 1.5v3h3"/></svg></i>
+    </div>
+    <div class="input"><textarea id="ta" aria-label="내용 입력하기" placeholder="내용 입력하기" rows="1"></textarea><button class="send" id="send" aria-label="보내기"><svg width="12" height="14" viewBox="0 0 12 14" fill="#fff" aria-hidden="true"><path d="M1 1.8C1 1 1.8.6 2.5 1l8 5.2c.6.4.6 1.2 0 1.6l-8 5.2c-.7.4-1.5 0-1.5-.8z"/></svg></button></div>
+  </div>
+</main>
+<div class="sr" aria-live="polite" id="live"></div>
+<script>
+/* ===== 실제 확장에 옮길 값 ===== */
+const SENTENCES = {
+  open: '*나는 잠깐 자리를 비웠다가 돌아오는 길이다. 말소리가 들려 걸음을 멈춘다. 모두 내가 듣고 있는 줄 모르고 내 이야기를 하고 있다.*',
+  more: '*나는 숨을 죽이고 조금 더 듣는다. 아직 아무도 내가 온 줄 모른다.*',
+  back: '*나는 아무것도 못 들은 척 다가가, 무슨 이야기를 하고 있었느냐고 묻는다.*',
+  probe: (name, line) => `*나는 아무것도 못 들은 척 돌아간다. 엿들은 ${name}의 말이 머릿속을 맴돈다. '${line}' 내가 들은 줄은 모르는 ${name}에게 혹시 할 말이 없느냐고 슬쩍 묻는다.*`,
+};
+const MOTION = { minLineMs: 700, msPerChar: 40, maxLineMs: 2200, tapMs: 250 }; // 한 줄이 또렷해지는 시간 = 글자 수에 비례
+const TEXTS = {
+  READY: ['보내면 엿듣기가 시작돼요', ''],
+  WAITING: ['안에서 말소리가 들려요', ''],
+  VEILED: ['누르고 있으면 들려요', ''], // 둘째 줄은 "3명이 내 이야기를 하고 있어요"
+};
+
+/* ===== 여기부터는 시제품용 가짜 대화방 ===== */
+const START = [
+  ['', '*저녁 식사가 끝나고, 하숙집 거실에는 찻잔 부딪히는 소리만 남았다.*'],
+  ['도하', '*찻잔을 내려놓으며* 아까 다락방에는 왜 올라갔어?'],
+  ['나', '그냥. 바람 소리가 들려서.'],
+  ['서윤', '*고개를 갸웃하며* 다락방 창문은 못질해 뒀는데.'],
+];
+const DRAFT = '외투를 두고 왔네. 잠깐 가져올게.';
+const REPLIES = {
+  open: [['', '*외투를 가지러 간 사이, 거실에는 셋만 남았다. 벽난로 타는 소리 사이로 낮은 목소리가 새어 나왔다.*'],
+    ['도하', '*문 쪽을 살피며* 방금 표정 봤어? 다락방 얘기 꺼내니까 바로 말 돌리던데.'],
+    ['서윤', '*찻잔을 만지작거리며* 그럴 만한 사정이 있겠지. 나는 믿어.'],
+    ['옥분', '*뜨개질을 멈추고* 그 방 열쇠, 어제부터 안 보이더구나.'],
+    ['도하', '거봐. 열쇠를 가진 사람이 한 명밖에 더 있어?'],
+    ['서윤', '*목소리를 낮추며* …사실 나도 어젯밤에 발소리를 들었어.']],
+  more: [['옥분', '*실을 감으며* 먼저 말할 때까지 기다려 보자꾸나.'],
+    ['도하', '*팔짱을 끼고* 기다리다가 또 등불이 꺼지면요?'],
+    ['서윤', '그날 밤 등불을 다시 켠 것도 그 애였잖아. *잠시 망설이다가* 나는 그 애 편이야.']],
+  back: [['', '*발소리가 들리자 세 사람의 말소리가 뚝 끊겼다.*'],
+    ['도하', '*헛기침하며* 어, 빨리 왔네. 외투는 찾았어?'],
+    ['서윤', '*시선을 피하며* 우리 그냥… 날씨 얘기 하고 있었어.']],
+  도하: [['', '*도하의 손이 찻잔 위에서 잠깐 멈췄다.*'], ['도하', '*어색하게 웃으며* 할 말? 아니, 없는데. 왜, 내 얼굴에 뭐라도 묻었어?'], ['옥분', '*혀를 차며* 저 녀석은 거짓말을 못 해.']],
+  서윤: [['', '*서윤의 눈이 살짝 흔들렸다.*'], ['서윤', '*찻잔을 고쳐 쥐며* 갑자기 왜? …너야말로 나한테 할 말 있는 거 아니야?'], ['도하', '*끼어들며* 자, 차 더 마실 사람!']],
+  옥분: [['', '*옥분의 뜨개바늘이 한 코를 놓쳤다.*'], ['옥분', '*안경 너머로 바라보며* 할 말이라니, 얘도 참. 열쇠나 하나 찾아 주면 좋겠구나.'], ['서윤', '*옥분의 팔을 살짝 잡으며* 할머니.']],
+  none: [['서윤', '*고개를 끄덕이며* 그래, 천천히 해.']],
+};
+const $ = id => document.getElementById(id), log = $('log'), ta = $('ta'), door = $('door');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let state, pace = 1, lines, heard, inserted, auto, holding, raf, last, prog, pressAt, run = 0;
+const wait = ms => new Promise(r => setTimeout(r, calm ? 0 : ms));
+const md = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/\*([^*]+)\*/g, '<em>$1</em>');
+const speech = s => s.replace(/\*[^*]+\*/g, ' ').replace(/\s+/g, ' ').trim();
+
+function add([who, text]) {
+  const box = document.createElement('div');
+  if (who === '나') { box.className = 'bub me'; box.innerHTML = `<p>${md(text)}</p>`; }
+  else if (!who) { box.className = 'nar'; box.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" stroke="#a1a1a2" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1 2.5h12M1 7h12M1 11.5h7"/></svg><p>${md(text)}</p>`; }
+  else { box.className = 'cast'; box.innerHTML = `<div class="face" aria-hidden="true">${who[0]}</div><div class="who">${who}</div><div class="bub"><p>${md(text)}</p></div>`; }
+  log.append(box); log.scrollTop = log.scrollHeight;
+  return box;
+}
+function setState(next) {
+  state = next;
+  $('state').textContent = next;
+  const [title, hint] = TEXTS[next] || ['', ''];
+  $('panel').hidden = next === 'IDLE';
+  $('panel').dataset.state = next;
+  $('panel').classList.remove('hold');
+  $('stage').hidden = next === 'HEARD';
+  $('after').hidden = next !== 'HEARD';
+  $('title').textContent = title;
+  $('hint').textContent = next === 'VEILED' ? `${new Set(lines.map(l => l.name)).size}명이 내 이야기를 하고 있어요` : hint;
+  $('auto').textContent = '계속 듣기';
+  $('open').hidden = next !== 'IDLE';
+  door.disabled = next !== 'VEILED';
+  door.setAttribute('aria-label', '문에 귀 대기. 누르고 있으면 대사가 한 줄씩 들려요');
+}
+/* 우리가 넣었던 문장이 그대로 있으면 바꾸고, 없으면 쓰던 글 뒤에 붙인다 */
+function insert(sentence) {
+  const now = ta.value;
+  if (inserted && now.includes(inserted)) ta.value = now.replace(inserted, () => sentence);
+  else ta.value = now.trim() ? now.trimEnd() + ' ' + sentence : sentence;
+  inserted = sentence; grow(); ta.focus();
+}
+const grow = () => { ta.style.height = '32px'; ta.style.height = Math.min(ta.scrollHeight, 132) + 'px'; };
+
+async function send() {
+  const text = ta.value.trim(); if (!text || state === 'WAITING') return;
+  const me = ++run;
+  const kind = inserted && text.includes(inserted) ? Object.keys(SENTENCES).find(k => SENTENCES[k] === inserted) || probeOf : 'none';
+  const eaves = kind === 'open' || kind === 'more';
+  add(['나', text]); ta.value = ''; grow(); inserted = null;
+  lines = []; heard = 0;
+  setState(eaves ? 'WAITING' : 'IDLE');
+  await wait(700);
+  for (const r of REPLIES[kind]) {
+    if (me !== run) return;
+    const box = add(r);
+    if (eaves && r[0]) { const p = box.querySelector('p'); p.classList.add('veil'); p.setAttribute('aria-hidden', 'true'); lines.push({ name: r[0], text: speech(r[1]), p }); }
+    log.scrollTop = log.scrollHeight; await wait(320);
+  }
+  if (eaves && me === run) { setState('VEILED'); log.scrollTop = log.scrollHeight; }
+}
+let probeOf = 'none';
+/* ===== 듣기: 누르고 있는 동안 한 줄씩 또렷해진다. 손을 떼면 그 자리에서 멈춘다 ===== */
+const duration = l => Math.min(MOTION.maxLineMs, Math.max(MOTION.minLineMs, l.text.length * MOTION.msPerChar)) * pace;
+function tick(t) {
+  if (!holding && !auto) return;
+  const l = lines[heard]; prog += (t - last) / duration(l); last = t;
+  l.p.style.setProperty('--v', Math.max(0, 1 - prog * 1.6)); // 앞 60%에서 또렷해지고, 나머지는 읽는 시간
+  if (prog >= 1) return hear(l), heard < lines.length ? (focusLine(), raf = requestAnimationFrame(tick)) : finish();
+  raf = requestAnimationFrame(tick);
+}
+function hear(l) { l.p.classList.remove('veil', 'now'); l.p.removeAttribute('aria-hidden'); l.p.parentElement.classList.remove('now'); $('live').textContent = `${l.name}: ${l.text}`; heard++; prog = 0; }
+function focusLine() { const l = lines[heard]; l.p.parentElement.classList.add('now'); l.p.parentElement.parentElement.scrollIntoView({ block: 'center' }); $('title').textContent = `${l.name}의 목소리`; $('hint').textContent = `${heard + 1} / ${lines.length}`;
+  const names = [...new Set(lines.map(x => x.name))], f = $('folk'); if (f.dataset.n !== l.name) { f.dataset.n = l.name; f.className = 'folk k' + names.indexOf(l.name) % 3; void f.offsetWidth; f.classList.add('in'); } }
+function listen() { if (state !== 'VEILED') return; cancelAnimationFrame(raf); $('panel').classList.add('hold'); prog = prog || 0; focusLine(); last = performance.now(); raf = requestAnimationFrame(tick); }
+function pause() { cancelAnimationFrame(raf); $('panel').classList.remove('hold'); $('title').textContent = '누르면 이어서 들려요'; $('hint').textContent = `${lines.length - heard}줄 남았어요`; }
+function finish() {
+  holding = auto = false; cancelAnimationFrame(raf); setState('HEARD');
+  $('lines').innerHTML = '';
+  lines.forEach(l => { const b = document.createElement('button'); b.setAttribute('aria-pressed', 'false'); b.innerHTML = '<b></b><span></span>'; b.firstChild.textContent = l.name; b.lastChild.textContent = l.text; b.onclick = () => choose(b, SENTENCES.probe(l.name, l.text), l.name); $('lines').append(b); });
+  requestAnimationFrame(() => log.scrollTop = log.scrollHeight);
+}
+function choose(btn, sentence, probe) { document.querySelectorAll('.after [aria-pressed]').forEach(b => b.setAttribute('aria-pressed', b === btn)); probeOf = probe || 'none'; insert(sentence); }
+const down = () => { if (state !== 'VEILED') return; pressAt = performance.now(); if (auto) { toggleAuto(false); pause(); return; } holding = true; listen(); };
+const toggleAuto = on => { auto = on; $('auto').textContent = on ? '멈추기' : '계속 듣기'; };
+const up = () => { if (!holding) return; holding = false; if (performance.now() - pressAt < MOTION.tapMs) { toggleAuto(true); return; } if (state === 'VEILED') pause(); }; // 짧게 누르면 계속 듣기
+door.addEventListener('pointerdown', e => { door.setPointerCapture(e.pointerId); down(); });
+['pointerup', 'pointercancel'].forEach(n => door.addEventListener(n, up));
+door.addEventListener('contextmenu', e => e.preventDefault());
+door.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); down(); } });
+door.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); up(); } });
+door.addEventListener('blur', up);
+const showAll = () => { while (heard < lines.length) hear(lines[heard]); };
+$('auto').onclick = () => { if (auto) { toggleAuto(false); pause(); } else { toggleAuto(true); listen(); } };
+$('all').onclick = () => { showAll(); finish(); };
+$('close').onclick = () => { if (state === 'VEILED') showAll(); holding = auto = false; cancelAnimationFrame(raf); if (inserted && ta.value.includes(inserted)) { ta.value = ta.value.replace(inserted, '').trimEnd(); grow(); } inserted = null; run += state === 'WAITING' ? 0 : 1; setState('IDLE'); };
+$('open').onclick = () => { if (state === 'IDLE') { insert(SENTENCES.open); setState('READY'); } };
+$('more').onclick = e => choose(e.currentTarget, SENTENCES.more);
+$('back').onclick = e => choose(e.currentTarget, SENTENCES.back);
+$('send').onclick = send;
+ta.addEventListener('input', grow);
+ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { pace = +b.dataset.p; document.querySelectorAll('[data-p]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+function reset() { run++; holding = auto = false; cancelAnimationFrame(raf); log.innerHTML = ''; START.forEach(add); lines = []; heard = 0; prog = 0; inserted = null; ta.value = DRAFT; grow(); setState('IDLE'); }
+$('reset').onclick = reset; reset();
+</script>
+</body>
+</html>
