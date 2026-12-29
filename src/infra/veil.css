@@ -1,0 +1,10 @@
+/* 대사는 글자색을 지우고 그림자만 남긴다. 행동 묘사(em)는 글자색이 따로 있어서 그대로 보인다. */
+[data-munteum-veiled] div:has(> div > span.caption1) .chat {
+  color: transparent;
+  text-shadow: 0 0 9px rgba(255, 255, 255, 0.8);
+  user-select: none;
+}
+
+[data-munteum-veiled] .chat em {
+  text-shadow: none;
+}

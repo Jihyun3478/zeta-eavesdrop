@@ -11,6 +11,9 @@ await build({
   outfile: `${OUTPUT_FOLDER}/frame.js`,
   bundle: true,
   format: 'iife',
+  loader: { '.css': 'text' },
+  define: { 'process.env.NODE_ENV': '"production"' },
 });
 
 await cp('public', OUTPUT_FOLDER, { recursive: true });
+await cp('src/infra/veil.css', `${OUTPUT_FOLDER}/veil.css`);

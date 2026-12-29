@@ -21,7 +21,7 @@ export class ZetaChatInput implements ChatInput {
     if (!message.includes(before)) {
       return;
     }
-    this.write(message.replace(before, () => after));
+    this.write(message.replace(before, () => after).trimEnd());
   }
 
   private write(message: string): void {

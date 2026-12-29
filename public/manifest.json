@@ -8,6 +8,7 @@
       "matches": ["https://frame.pingpong.ai/*"],
       "all_frames": true,
       "js": ["frame.js"],
+      "css": ["veil.css"],
       "run_at": "document_idle"
     }
   ]

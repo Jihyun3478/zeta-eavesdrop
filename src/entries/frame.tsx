@@ -1,39 +1,33 @@
-import { OPEN_SENTENCE } from '@/domain/sentence';
-import { type Speeches } from '@/domain/speeches';
+import { createRoot } from 'react-dom/client';
+
+import { EavesdropService } from '@/application/eavesdropService';
 import { ZetaChatInput } from '@/infra/zetaChatInput';
 import { ZetaChatLog } from '@/infra/zetaChatLog';
+import { keepAboveChatInput, keepBesideSnapshot } from '@/infra/zetaDock';
+import { App } from '@/presentation/App';
+import styles from '@/presentation/styles.css';
 
 const ZETA_ORIGIN = 'https://zeta-ai.io';
 
 function start() {
-  const chatInput = new ZetaChatInput();
-  const chatLog = new ZetaChatLog();
+  const service = new EavesdropService(new ZetaChatInput(), new ZetaChatLog());
 
-  // 1, 2단계 확인용 임시 화면이다. 화면을 만드는 단계에서 문틈 버튼과 패널로 바꾼다.
-  const button = document.createElement('button');
-  button.textContent = '임시: 엿듣기 문장 넣기';
-  button.style.cssText =
-    'position:fixed;right:16px;bottom:96px;z-index:9999;padding:8px 12px;background:#383838;color:#fff';
-  button.addEventListener('click', () => chatInput.append(OPEN_SENTENCE));
+  const button = createHost();
+  const panel = createHost();
 
-  const result = document.createElement('pre');
-  result.textContent = '임시: 답변이 끝나면 대사가 나와요';
-  result.style.cssText =
-    'position:fixed;right:16px;bottom:144px;z-index:9999;max-width:320px;max-height:40vh;margin:0;overflow:auto;padding:12px;background:#383838;color:#fff;font-size:12px;white-space:pre-wrap';
-  chatLog.onReplyFinished((speeches) => {
-    result.textContent = describe(speeches);
-  });
-
-  document.body.append(button, result);
+  createRoot(panel.root).render(<App service={service} buttonRoot={button.root} />);
+  keepBesideSnapshot(button.host);
+  keepAboveChatInput(panel.host);
 }
 
-function describe(speeches: Speeches): string {
-  const lines = [`임시: 대사 ${speeches.count()}줄`];
-  for (let order = 0; order < speeches.count(); order += 1) {
-    const speech = speeches.get(order);
-    lines.push(`${order + 1}. ${speech.getSpeaker()}: ${speech.getWords()}`);
-  }
-  return lines.join('\n');
+// 문틈과 제타의 스타일이 섞이지 않도록 Shadow DOM 안에 화면을 그린다.
+function createHost() {
+  const host = document.createElement('div');
+  const style = document.createElement('style');
+  style.textContent = styles;
+  const root = document.createElement('div');
+  host.attachShadow({ mode: 'open' }).append(style, root);
+  return { host, root };
 }
 
 if (location.ancestorOrigins.contains(ZETA_ORIGIN)) {

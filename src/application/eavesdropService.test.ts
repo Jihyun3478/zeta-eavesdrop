@@ -1,0 +1,169 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { type SceneStatus } from '@/domain/eavesdropScene';
+import { MORE_SENTENCE, OPEN_SENTENCE } from '@/domain/sentence';
+import { Speech } from '@/domain/speech';
+import { Speeches } from '@/domain/speeches';
+
+import { EavesdropService } from './eavesdropService';
+import { FakeChatInput } from './fakeChatInput';
+import { FakeChatLog } from './fakeChatLog';
+
+const SPEECHES = Speeches.from([Speech.of('도하', '방금 표정 봤어?'), Speech.of('서윤', '나는 믿어.')]);
+
+let chatInput: FakeChatInput;
+let chatLog: FakeChatLog;
+let service: EavesdropService;
+let status: SceneStatus;
+
+beforeEach(() => {
+  chatInput = new FakeChatInput();
+  chatLog = new FakeChatLog();
+  service = new EavesdropService(chatInput, chatLog);
+  status = 'IDLE';
+  service.onStatusChanged((changed) => {
+    status = changed;
+  });
+});
+
+describe('문틈 버튼을 눌렀을 때', () => {
+  it('입력창에 엿듣기 문장을 넣고 READY가 된다', () => {
+    // when
+    service.open();
+
+    // then
+    expect(chatInput.read()).toBe(OPEN_SENTENCE);
+    expect(status).toBe('READY');
+  });
+});
+
+describe('대사를 가릴 때', () => {
+  it('엿듣기 문장을 보내면 답변이 오기 전부터 가린다', () => {
+    // given
+    service.open();
+
+    // when
+    chatLog.send(OPEN_SENTENCE);
+
+    // then
+    expect(chatLog.isVeiled()).toBe(true);
+    expect(status).toBe('WAITING');
+  });
+
+  it('답변이 끝나도 가린 채로 둔다', () => {
+    // given
+    service.open();
+    chatLog.send(OPEN_SENTENCE);
+
+    // when
+    chatLog.finishReply(SPEECHES);
+
+    // then
+    expect(chatLog.isVeiled()).toBe(true);
+    expect(status).toBe('VEILED');
+  });
+
+  it('문틈을 켜지 않고 보낸 글의 답변은 가리지 않는다', () => {
+    // when
+    chatLog.send(OPEN_SENTENCE);
+    chatLog.finishReply(SPEECHES);
+
+    // then
+    expect(chatLog.isVeiled()).toBe(false);
+    expect(status).toBe('IDLE');
+  });
+
+  it('다 본 답변을 다시 생성하면 새 답변도 가린다', () => {
+    // given
+    service.open();
+    chatLog.send(OPEN_SENTENCE);
+    chatLog.finishReply(SPEECHES);
+    service.hearAll();
+
+    // when
+    chatLog.restartReply();
+
+    // then
+    expect(chatLog.isVeiled()).toBe(true);
+    expect(status).toBe('WAITING');
+  });
+
+  it('다 본 뒤 더 듣는 문장을 보내면 새 답변도 가린다', () => {
+    // given
+    service.open();
+    chatLog.send(OPEN_SENTENCE);
+    chatLog.finishReply(SPEECHES);
+    service.hearAll();
+
+    // when
+    chatLog.send(MORE_SENTENCE);
+
+    // then
+    expect(chatLog.isVeiled()).toBe(true);
+    expect(status).toBe('WAITING');
+  });
+});
+
+describe('가린 대사를 드러낼 때', () => {
+  beforeEach(() => {
+    service.open();
+    chatLog.send(OPEN_SENTENCE);
+  });
+
+  it('한 번에 보기를 누르면 모두 드러낸다', () => {
+    // given
+    chatLog.finishReply(SPEECHES);
+
+    // when
+    service.hearAll();
+
+    // then
+    expect(chatLog.isVeiled()).toBe(false);
+    expect(status).toBe('HEARD');
+  });
+
+  it('답변을 기다리다가 닫으면 모두 드러내고, 답변이 와도 다시 가리지 않는다', () => {
+    // when
+    service.close();
+    chatLog.finishReply(SPEECHES);
+
+    // then
+    expect(chatLog.isVeiled()).toBe(false);
+    expect(status).toBe('IDLE');
+  });
+
+  it('가려진 채로 다른 글을 보내면 모두 드러낸다', () => {
+    // given
+    chatLog.finishReply(SPEECHES);
+
+    // when
+    chatLog.send('외투를 찾았어.');
+
+    // then
+    expect(chatLog.isVeiled()).toBe(false);
+    expect(status).toBe('IDLE');
+  });
+
+  it('답변에 대사가 없으면 모두 드러낸다', () => {
+    // when
+    chatLog.finishReply(Speeches.from([]));
+
+    // then
+    expect(chatLog.isVeiled()).toBe(false);
+    expect(status).toBe('IDLE');
+  });
+});
+
+describe('닫았을 때', () => {
+  it('문틈이 넣은 문장만 지우고 유저가 쓴 글은 남긴다', () => {
+    // given
+    chatInput.append('외투를 두고 왔네.');
+    service.open();
+
+    // when
+    service.close();
+
+    // then
+    expect(chatInput.read()).toBe('외투를 두고 왔네.');
+  });
+});
