@@ -38,3 +38,25 @@ it('넘겨준 배열이 나중에 바뀌어도 대사 모음은 그대로다', (
   // then
   expect(speeches.count()).toBe(1);
 });
+
+it('대사가 하나도 없으면 비어 있다', () => {
+  // given
+  const speeches = Speeches.from([]);
+
+  // when
+  const isEmpty = speeches.isEmpty();
+
+  // then
+  expect(isEmpty).toBe(true);
+});
+
+it('대사가 하나라도 있으면 비어 있지 않다', () => {
+  // given
+  const speeches = Speeches.from([Speech.of('도하', '방금 표정 봤어?')]);
+
+  // when
+  const isEmpty = speeches.isEmpty();
+
+  // then
+  expect(isEmpty).toBe(false);
+});

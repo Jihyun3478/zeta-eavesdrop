@@ -1,3 +1,5 @@
+const MAX_QUOTE_LENGTH = 80;
+
 export class InvalidSpeechError extends Error {
   constructor() {
     super('이름과 말은 비어 있을 수 없습니다.');
@@ -25,5 +27,13 @@ export class Speech {
 
   getWords(): string {
     return this.words;
+  }
+
+  quote(): string {
+    const quote = this.words.replaceAll('*', '').replace(/\s+/g, ' ').trim();
+    if (quote.length <= MAX_QUOTE_LENGTH) {
+      return quote;
+    }
+    return `${quote.slice(0, MAX_QUOTE_LENGTH)}…`;
   }
 }

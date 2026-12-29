@@ -18,6 +18,10 @@ export class Speeches {
     return new Speeches(speeches);
   }
 
+  isEmpty(): boolean {
+    return this.speeches.length === 0;
+  }
+
   get(order: number): Speech {
     const speech = this.speeches[order];
     if (speech === undefined) {
