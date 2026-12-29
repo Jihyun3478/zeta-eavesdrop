@@ -2,13 +2,12 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { type EavesdropService } from '@/application/eavesdropService';
-import { type SceneStatus } from '@/domain/eavesdropScene';
 
-const TITLES: Record<SceneStatus, string> = {
-  IDLE: '',
+import { Door } from './Door';
+
+const TITLES = {
   READY: '보내면 엿듣기가 시작돼요',
   WAITING: '안에서 말소리가 들려요',
-  VEILED: '안에서 말소리가 들려요',
   HEARD: '다 들었어요',
 };
 
@@ -18,10 +17,11 @@ type AppProps = {
 };
 
 export function App({ service, buttonRoot }: AppProps) {
-  const [status, setStatus] = useState<SceneStatus>('IDLE');
+  const [state, setState] = useState(() => service.getState());
+  const { status } = state;
 
   useEffect(() => {
-    service.onStatusChanged(setStatus);
+    service.onChanged(setState);
   }, [service]);
 
   if (status === 'IDLE') {
@@ -38,12 +38,13 @@ export function App({ service, buttonRoot }: AppProps) {
 
   return (
     <section className="panel" data-status={status} aria-label="문틈">
-      <GapIcon />
-      <b className="title">{TITLES[status]}</b>
-      {status === 'VEILED' && (
-        <button className="soft" onClick={() => service.hearAll()}>
-          한 번에 보기
-        </button>
+      {status === 'VEILED' ? (
+        <Door service={service} state={state} />
+      ) : (
+        <div className="band">
+          <GapIcon />
+          <b>{TITLES[status]}</b>
+        </div>
       )}
       <button className="close" aria-label="문틈 닫기" onClick={() => service.close()}>
         <CloseIcon />

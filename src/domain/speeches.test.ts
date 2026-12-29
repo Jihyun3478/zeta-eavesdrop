@@ -60,3 +60,18 @@ it('대사가 하나라도 있으면 비어 있지 않다', () => {
   // then
   expect(isEmpty).toBe(false);
 });
+
+it('같은 인물이 여러 번 말해도 말한 인물은 한 번만 센다', () => {
+  // given
+  const speeches = Speeches.from([
+    Speech.of('도하', '방금 표정 봤어?'),
+    Speech.of('서윤', '나는 믿어.'),
+    Speech.of('도하', '거봐.'),
+  ]);
+
+  // when
+  const speakers = speeches.getSpeakers();
+
+  // then
+  expect(speakers).toEqual(['도하', '서윤']);
+});

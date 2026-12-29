@@ -21,8 +21,8 @@ beforeEach(() => {
   chatLog = new FakeChatLog();
   service = new EavesdropService(chatInput, chatLog);
   status = 'IDLE';
-  service.onStatusChanged((changed) => {
-    status = changed;
+  service.onChanged((state) => {
+    status = state.status;
   });
 });
 
@@ -151,6 +151,47 @@ describe('가린 대사를 드러낼 때', () => {
     // then
     expect(chatLog.isVeiled()).toBe(false);
     expect(status).toBe('IDLE');
+  });
+});
+
+describe('한 줄씩 들을 때', () => {
+  beforeEach(() => {
+    service.open();
+    chatLog.send(OPEN_SENTENCE);
+    chatLog.finishReply(SPEECHES);
+  });
+
+  it('아직 듣지 않은 첫 줄을 비추고 조금씩 또렷하게 한다', () => {
+    // when
+    service.focusLine();
+    service.clarifyLine(0.5);
+
+    // then
+    expect(chatLog.findFocusedOrder()).toBe(0);
+    expect(chatLog.findClarity(0)).toBe(0.5);
+    expect(chatLog.findClarity(1)).toBeUndefined();
+  });
+
+  it('한 줄을 다 들으면 그 줄만 또렷해지고 다음 줄로 넘어간다', () => {
+    // when
+    service.hearNext();
+    service.focusLine();
+
+    // then
+    expect(chatLog.findClarity(0)).toBe(1);
+    expect(chatLog.findFocusedOrder()).toBe(1);
+    expect(service.getState().heardCount).toBe(1);
+    expect(status).toBe('VEILED');
+  });
+
+  it('마지막 줄까지 들으면 모두 드러내고 HEARD가 된다', () => {
+    // when
+    service.hearNext();
+    service.hearNext();
+
+    // then
+    expect(chatLog.isVeiled()).toBe(false);
+    expect(status).toBe('HEARD');
   });
 });
 

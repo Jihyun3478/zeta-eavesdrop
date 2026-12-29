@@ -81,6 +81,14 @@ export class EavesdropScene {
     return this.status;
   }
 
+  getSpeeches(): Speeches {
+    return this.speeches;
+  }
+
+  getHeardCount(): number {
+    return this.heardCount;
+  }
+
   private requireStatus(expected: SceneStatus, action: string): void {
     if (this.status !== expected) {
       throw new InvalidSceneTransitionError(this.status, action);

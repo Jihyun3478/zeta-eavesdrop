@@ -5,5 +5,7 @@ export interface ChatLog {
   onReplyRestarted(handler: () => void): void;
   onReplyFinished(handler: (speeches: Speeches) => void): void;
   veil(): void;
+  focus(order: number): void;
+  reveal(order: number, clarity: number): void;
   revealAll(): void;
 }

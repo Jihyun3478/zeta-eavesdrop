@@ -30,6 +30,10 @@ export class Speeches {
     return speech;
   }
 
+  getSpeakers(): string[] {
+    return [...new Set(this.speeches.map((speech) => speech.getSpeaker()))];
+  }
+
   count(): number {
     return this.speeches.length;
   }

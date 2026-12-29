@@ -4,6 +4,8 @@ import { type ChatLog } from './chatLog';
 
 export class FakeChatLog implements ChatLog {
   private isVeiling = false;
+  private focusedOrder: number | undefined;
+  private readonly clarities = new Map<number, number>();
   private handleSent: (message: string) => void = () => {};
   private handleReplyRestarted: () => void = () => {};
   private handleReplyFinished: (speeches: Speeches) => void = () => {};
@@ -24,12 +26,28 @@ export class FakeChatLog implements ChatLog {
     this.isVeiling = true;
   }
 
+  focus(order: number): void {
+    this.focusedOrder = order;
+  }
+
+  reveal(order: number, clarity: number): void {
+    this.clarities.set(order, clarity);
+  }
+
   revealAll(): void {
     this.isVeiling = false;
   }
 
   isVeiled(): boolean {
     return this.isVeiling;
+  }
+
+  findFocusedOrder(): number | undefined {
+    return this.focusedOrder;
+  }
+
+  findClarity(order: number): number | undefined {
+    return this.clarities.get(order);
   }
 
   send(message: string): void {

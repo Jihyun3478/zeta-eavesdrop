@@ -11,6 +11,8 @@ export class ZetaChatLog implements ChatLog {
   private sentIndex = NO_INDEX;
   private writingIndex = NO_INDEX;
   private isVeiling = false;
+  // 몇 번째 줄이 얼마나 또렷한지
+  private readonly clarities = new Map<number, number>();
   private handleSent: (message: string) => void = () => {};
   private handleReplyRestarted: () => void = () => {};
   private handleReplyFinished: (speeches: Speeches) => void = () => {};
@@ -33,12 +35,27 @@ export class ZetaChatLog implements ChatLog {
   }
 
   veil(): void {
+    this.forgetClarities();
     this.isVeiling = true;
     this.veilNewReplies();
   }
 
+  focus(order: number): void {
+    this.findNewReplies().forEach((reply) => reply.focusLine(order));
+  }
+
+  reveal(order: number, clarity: number): void {
+    this.clarities.set(order, clarity);
+    this.findNewReplies().forEach((reply) => reply.revealLine(order, clarity));
+  }
+
   revealAll(): void {
     this.isVeiling = false;
+    this.forgetClarities();
+  }
+
+  private forgetClarities(): void {
+    this.clarities.clear();
     this.findMessages().forEach((message) => message.reveal());
   }
 
@@ -108,9 +125,17 @@ export class ZetaChatLog implements ChatLog {
     if (!this.isVeiling) {
       return;
     }
-    this.findMessages()
-      .filter((message) => message.getIndex() > this.sentIndex)
-      .forEach((message) => message.veil());
+    this.findNewReplies().forEach((reply) => this.veilReply(reply));
+  }
+
+  // 멀리 스크롤하면 제타가 답변을 지웠다가 다시 만들어서, 이미 들은 줄은 다시 드러내야 한다.
+  private veilReply(reply: ZetaMessage): void {
+    reply.veil();
+    this.clarities.forEach((clarity, order) => reply.revealLine(order, clarity));
+  }
+
+  private findNewReplies(): ZetaMessage[] {
+    return this.findMessages().filter((message) => message.getIndex() > this.sentIndex);
   }
 
   private findMessages(): ZetaMessage[] {
