@@ -8,6 +8,7 @@ export class FakeChatLog implements ChatLog {
   private readonly clarities = new Map<number, number>();
   private handleSent: (message: string) => void = () => {};
   private handleReplyRestarted: () => void = () => {};
+  private handleReplyArrived: (speeches: Speeches) => void = () => {};
   private handleReplyFinished: (speeches: Speeches) => void = () => {};
 
   onSent(handler: (message: string) => void): void {
@@ -16,6 +17,10 @@ export class FakeChatLog implements ChatLog {
 
   onReplyRestarted(handler: () => void): void {
     this.handleReplyRestarted = handler;
+  }
+
+  onReplyArrived(handler: (speeches: Speeches) => void): void {
+    this.handleReplyArrived = handler;
   }
 
   onReplyFinished(handler: (speeches: Speeches) => void): void {
@@ -56,6 +61,10 @@ export class FakeChatLog implements ChatLog {
 
   restartReply(): void {
     this.handleReplyRestarted();
+  }
+
+  arriveReply(speeches: Speeches): void {
+    this.handleReplyArrived(speeches);
   }
 
   finishReply(speeches: Speeches): void {

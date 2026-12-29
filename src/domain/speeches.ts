@@ -30,8 +30,9 @@ export class Speeches {
     return speech;
   }
 
-  getSpeakers(): string[] {
-    return [...new Set(this.speeches.map((speech) => speech.getSpeaker()))];
+  // 아직 도착하지 않은 대사일 수도 있을 때 쓴다.
+  find(order: number): Speech | undefined {
+    return this.speeches[order];
   }
 
   count(): number {

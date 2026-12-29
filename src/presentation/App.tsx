@@ -1,15 +1,10 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { type EavesdropService } from '@/application/eavesdropService';
+import { type EavesdropService, type EavesdropState } from '@/application/eavesdropService';
 
 import { Door } from './Door';
 import { MoodPicker } from './MoodPicker';
-
-const TITLES = {
-  WAITING: '안에서 말소리가 들려요',
-  HEARD: '다 들었어요',
-};
 
 type AppProps = {
   service: EavesdropService;
@@ -43,7 +38,7 @@ export function App({ service, buttonRoot }: AppProps) {
       {(status === 'WAITING' || status === 'HEARD') && (
         <div className="band">
           <GapIcon />
-          <b>{TITLES[status]}</b>
+          <b>{getTitle(state)}</b>
         </div>
       )}
       <button className="close" aria-label="문틈 닫기" onClick={() => service.close()}>
@@ -51,6 +46,16 @@ export function App({ service, buttonRoot }: AppProps) {
       </button>
     </section>
   );
+}
+
+function getTitle({ status, isReplyArriving }: EavesdropState): string {
+  if (status === 'WAITING') {
+    return '안에서 말소리가 들려요';
+  }
+  if (isReplyArriving) {
+    return '남은 대사도 바로 보여요';
+  }
+  return '다 들었어요';
 }
 
 function DoorIcon() {

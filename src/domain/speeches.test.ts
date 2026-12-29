@@ -61,17 +61,13 @@ it('대사가 하나라도 있으면 비어 있지 않다', () => {
   expect(isEmpty).toBe(false);
 });
 
-it('같은 인물이 여러 번 말해도 말한 인물은 한 번만 센다', () => {
+it('아직 도착하지 않은 대사를 찾으면 undefined를 준다', () => {
   // given
-  const speeches = Speeches.from([
-    Speech.of('도하', '방금 표정 봤어?'),
-    Speech.of('서윤', '나는 믿어.'),
-    Speech.of('도하', '거봐.'),
-  ]);
+  const speeches = Speeches.from([Speech.of('도하', '방금 표정 봤어?')]);
 
   // when
-  const speakers = speeches.getSpeakers();
+  const next = speeches.find(1);
 
   // then
-  expect(speakers).toEqual(['도하', '서윤']);
+  expect(next).toBeUndefined();
 });

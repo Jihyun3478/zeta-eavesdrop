@@ -7,8 +7,10 @@ import {
   ANSWER_SELECTOR,
   LINE_SELECTOR,
   RIGHT_ALIGNED_SELECTOR,
+  SLIDE_SELECTOR,
   SPEAKER_SELECTOR,
   SPEECH_BOX_SELECTOR,
+  WRITING_SELECTOR,
 } from './zetaSelectors';
 
 const VEILED_ATTRIBUTE = 'data-munteum-veiled';
@@ -26,6 +28,10 @@ export class ZetaMessage {
     return this.element.querySelector(ANSWER_SELECTOR) !== null;
   }
 
+  isWriting(): boolean {
+    return this.findAnswer().querySelector(WRITING_SELECTOR) !== null;
+  }
+
   isMine(): boolean {
     return this.element.querySelector(RIGHT_ALIGNED_SELECTOR) !== null && !this.hasAnswer();
   }
@@ -36,10 +42,15 @@ export class ZetaMessage {
 
   focusLine(order: number): void {
     this.clearFocus();
-    const line = this.findSpeechLines().at(order);
-    line?.setAttribute(LISTENING_ATTRIBUTE, '');
+    this.findSpeechLines().at(order)?.setAttribute(LISTENING_ATTRIBUTE, '');
+  }
+
+  // 이미 보이는 줄이면 움직이지 않는다.
+  scrollToLine(order: number): void {
     const isMotionReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    line?.scrollIntoView({ block: 'center', behavior: isMotionReduced ? 'instant' : 'smooth' });
+    this.findSpeechLines()
+      .at(order)
+      ?.scrollIntoView({ block: 'nearest', behavior: isMotionReduced ? 'instant' : 'smooth' });
   }
 
   revealLine(order: number, clarity: number): void {
@@ -66,8 +77,13 @@ export class ZetaMessage {
 
   // 행동 묘사만 있는 말풍선과 내레이션을 뺀, 엿들을 수 있는 줄
   private findSpeechLines(): HTMLElement[] {
-    const lines = this.element.querySelectorAll<HTMLElement>(`${ANSWER_SELECTOR} ${LINE_SELECTOR}`);
+    const lines = this.findAnswer().querySelectorAll<HTMLElement>(LINE_SELECTOR);
     return [...lines].filter((line) => this.readSpeaker(line) !== '' && this.readWords(line) !== '');
+  }
+
+  // 가장 최근에 만든 답변. 처음 받는 답변은 만드는 동안 슬라이드가 없어서 메시지 전체를 본다.
+  private findAnswer(): Element {
+    return [...this.element.querySelectorAll(SLIDE_SELECTOR)].at(-1) ?? this.element;
   }
 
   private clearFocus(): void {

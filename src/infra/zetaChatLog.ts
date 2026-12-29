@@ -10,11 +10,14 @@ export class ZetaChatLog implements ChatLog {
   private log: Element | null = null;
   private sentIndex = NO_INDEX;
   private writingIndex = NO_INDEX;
+  private arrivedCount = 0;
+  private focusedOrder: number | undefined;
   private isVeiling = false;
   // 몇 번째 줄이 얼마나 또렷한지
   private readonly clarities = new Map<number, number>();
   private handleSent: (message: string) => void = () => {};
   private handleReplyRestarted: () => void = () => {};
+  private handleReplyArrived: (speeches: Speeches) => void = () => {};
   private handleReplyFinished: (speeches: Speeches) => void = () => {};
 
   constructor() {
@@ -30,18 +33,26 @@ export class ZetaChatLog implements ChatLog {
     this.handleReplyRestarted = handler;
   }
 
+  onReplyArrived(handler: (speeches: Speeches) => void): void {
+    this.handleReplyArrived = handler;
+  }
+
   onReplyFinished(handler: (speeches: Speeches) => void): void {
     this.handleReplyFinished = handler;
   }
 
   veil(): void {
-    this.forgetClarities();
+    this.forgetLines();
     this.isVeiling = true;
     this.veilNewReplies();
   }
 
   focus(order: number): void {
-    this.findNewReplies().forEach((reply) => reply.focusLine(order));
+    this.focusedOrder = order;
+    this.findNewReplies().forEach((reply) => {
+      reply.focusLine(order);
+      reply.scrollToLine(order);
+    });
   }
 
   reveal(order: number, clarity: number): void {
@@ -51,10 +62,11 @@ export class ZetaChatLog implements ChatLog {
 
   revealAll(): void {
     this.isVeiling = false;
-    this.forgetClarities();
+    this.forgetLines();
   }
 
-  private forgetClarities(): void {
+  private forgetLines(): void {
+    this.focusedOrder = undefined;
     this.clarities.clear();
     this.findMessages().forEach((message) => message.reveal());
   }
@@ -82,6 +94,7 @@ export class ZetaChatLog implements ChatLog {
       return;
     }
     this.sentIndex = mine.getIndex();
+    this.arrivedCount = 0;
     this.handleSent(mine.readText());
   }
 
@@ -92,12 +105,14 @@ export class ZetaChatLog implements ChatLog {
     // 처음 받는 답변은 다 만들어진 뒤에야 hasAnswer()가 true가 된다.
     if (!last.hasAnswer()) {
       this.writingIndex = index;
+      this.checkArrived(last);
       return;
     }
 
     // 다시 생성하는 답변은 만드는 동안에도 hasAnswer()가 true라서, 보내기 버튼이 꺼져 있는지로 알아본다.
     if (this.isSendButtonDisabled()) {
       this.startAgain(index);
+      this.checkArrived(last);
       return;
     }
 
@@ -114,7 +129,22 @@ export class ZetaChatLog implements ChatLog {
       return;
     }
     this.writingIndex = index;
+    this.arrivedCount = 0;
     this.handleReplyRestarted();
+  }
+
+  private checkArrived(reply: ZetaMessage): void {
+    // 쓰는 중인 말풍선이 없으면 내가 보낸 글이거나, 다시 생성하기 전의 답변이다.
+    if (reply.getIndex() <= this.sentIndex || !reply.isWriting()) {
+      return;
+    }
+
+    const speeches = reply.readSpeeches();
+    if (speeches.count() === this.arrivedCount) {
+      return;
+    }
+    this.arrivedCount = speeches.count();
+    this.handleReplyArrived(speeches);
   }
 
   private isSendButtonDisabled(): boolean {
@@ -128,10 +158,13 @@ export class ZetaChatLog implements ChatLog {
     this.findNewReplies().forEach((reply) => this.veilReply(reply));
   }
 
-  // 멀리 스크롤하면 제타가 답변을 지웠다가 다시 만들어서, 이미 들은 줄은 다시 드러내야 한다.
+  // 답변이 끝나거나 멀리 스크롤하면 제타가 말풍선을 새로 만들어서, 들은 줄과 듣는 줄을 다시 표시해야 한다.
   private veilReply(reply: ZetaMessage): void {
     reply.veil();
     this.clarities.forEach((clarity, order) => reply.revealLine(order, clarity));
+    if (this.focusedOrder !== undefined) {
+      reply.focusLine(this.focusedOrder);
+    }
   }
 
   private findNewReplies(): ZetaMessage[] {

@@ -10,16 +10,26 @@ type DoorProps = {
 };
 
 export function Door({ service, state }: DoorProps) {
-  const { speeches, heardCount } = state;
-  const speech = speeches.get(heardCount);
-  const speaker = speech.getSpeaker();
-  const { mode, isListening, press, release, toggleAuto } = useListening(service, speech);
+  const { speeches, heardCount, isReplyArriving } = state;
+  const nextSpeech = speeches.find(heardCount);
+  const { mode, isListening, press, release, toggleAuto } = useListening(service, heardCount, nextSpeech?.getWords());
 
-  const guides = {
-    BEFORE: { title: '누르고 있으면 들려요', hint: `${speeches.getSpeakers().length}명이 내 이야기를 하고 있어요` },
-    HOLDING: { title: `${speaker}의 목소리`, hint: `${heardCount + 1} / ${speeches.count()}` },
-    AUTO: { title: `${speaker}의 목소리`, hint: `${heardCount + 1} / ${speeches.count()}` },
-    PAUSED: { title: '누르면 이어서 들려요', hint: `${speeches.count() - heardCount}줄 남았어요` },
+  // 다음 줄을 기다리는 동안에는 방금 말한 사람을 계속 보여 준다.
+  const speech = nextSpeech ?? speeches.get(heardCount - 1);
+  const speaker = speech.getSpeaker();
+  const title = isListening ? `${speaker}의 목소리` : '누르면 이어서 들려요';
+
+  const getHint = () => {
+    if (nextSpeech === undefined) {
+      return '다음 말을 기다리고 있어요';
+    }
+    if (!isListening) {
+      return `${speeches.count() - heardCount}줄 남았어요`;
+    }
+    if (isReplyArriving) {
+      return `${heardCount + 1}번째 말`;
+    }
+    return `${heardCount + 1} / ${speeches.count()}`;
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
@@ -50,7 +60,7 @@ export function Door({ service, state }: DoorProps) {
     <div className="stage" data-listening={isListening}>
       <button
         className="door"
-        aria-label="문에 귀 대기. 누르고 있으면 대사가 한 줄씩 들려요"
+        aria-label="문에 귀 대기. 누르면 멈추고, 다시 누르고 있으면 이어서 들려요"
         onPointerDown={handlePointerDown}
         onPointerUp={release}
         onPointerCancel={release}
@@ -69,8 +79,8 @@ export function Door({ service, state }: DoorProps) {
         </span>
       </button>
       <div className="say">
-        <b>{guides[mode].title}</b>
-        <span>{guides[mode].hint}</span>
+        <b>{title}</b>
+        <span>{getHint()}</span>
       </div>
       <div className="act">
         <button className="soft" onClick={toggleAuto}>

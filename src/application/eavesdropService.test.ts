@@ -156,6 +156,50 @@ describe('가린 대사를 드러낼 때', () => {
   });
 });
 
+describe('답변이 만들어지는 동안', () => {
+  const FIRST_SPEECH = Speeches.from([Speech.of('도하', '방금 표정 봤어?')]);
+
+  beforeEach(() => {
+    service.open();
+    chatLog.send(OPEN_SENTENCE);
+    chatLog.arriveReply(FIRST_SPEECH);
+  });
+
+  it('첫 대사가 도착하면 가린 채로 바로 들을 수 있다', () => {
+    // when
+    service.hearNext();
+
+    // then
+    expect(chatLog.isVeiled()).toBe(true);
+    expect(chatLog.findClarity(0)).toBe(1);
+    expect(status).toBe('VEILED');
+  });
+
+  it('한 번에 보기를 누르면 나중에 도착하는 대사도 가리지 않는다', () => {
+    // given
+    service.hearAll();
+
+    // when
+    chatLog.arriveReply(SPEECHES);
+
+    // then
+    expect(chatLog.isVeiled()).toBe(false);
+    expect(status).toBe('HEARD');
+  });
+
+  it('닫으면 나중에 도착하는 대사도 가리지 않는다', () => {
+    // given
+    service.close();
+
+    // when
+    chatLog.arriveReply(SPEECHES);
+
+    // then
+    expect(chatLog.isVeiled()).toBe(false);
+    expect(status).toBe('IDLE');
+  });
+});
+
 describe('엿들을 분위기를 고를 때', () => {
   beforeEach(() => {
     service.open();

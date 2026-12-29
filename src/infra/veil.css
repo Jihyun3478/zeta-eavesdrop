@@ -19,3 +19,8 @@
 [data-munteum-veiled] div:has(> .chat > [data-munteum-listening]) {
   background-color: #333334;
 }
+
+/* 듣는 줄로 스크롤할 때 화면 끝에 바짝 붙지 않게 한다. */
+[data-munteum-listening] {
+  scroll-margin: 72px 0;
+}

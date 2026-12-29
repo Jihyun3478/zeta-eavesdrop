@@ -160,6 +160,97 @@ describe('답변이 끝났을 때', () => {
   });
 });
 
+describe('답변이 만들어지는 동안', () => {
+  it('첫 대사가 도착하면 끝나기를 기다리지 않고 VEILED가 된다', () => {
+    // given
+    const scene = createWaitingScene();
+
+    // when
+    scene.arrive(createSpeeches(1));
+
+    // then
+    expect(scene.getStatus()).toBe('VEILED');
+  });
+
+  it('도착한 줄을 다 들어도 답변이 끝나지 않았으면 다음 줄을 기다린다', () => {
+    // given
+    const scene = createWaitingScene();
+    scene.arrive(createSpeeches(1));
+
+    // when
+    scene.hearNext();
+
+    // then
+    expect(scene.getStatus()).toBe('VEILED');
+  });
+
+  it('아직 오지 않은 줄은 들을 수 없다', () => {
+    // given
+    const scene = createWaitingScene();
+    scene.arrive(createSpeeches(1));
+    scene.hearNext();
+
+    // when
+    const hearNext = () => scene.hearNext();
+
+    // then
+    expect(hearNext).toThrow(InvalidSceneTransitionError);
+  });
+
+  it('대사가 더 도착해도 들은 만큼은 그대로 이어진다', () => {
+    // given
+    const scene = createWaitingScene();
+    scene.arrive(createSpeeches(1));
+    scene.hearNext();
+
+    // when
+    scene.arrive(createSpeeches(2));
+
+    // then
+    expect(scene.getHeardCount()).toBe(1);
+  });
+
+  it('다 들은 채로 답변이 끝나면 HEARD가 된다', () => {
+    // given
+    const scene = createWaitingScene();
+    scene.arrive(createSpeeches(1));
+    scene.hearNext();
+
+    // when
+    scene.receive(createSpeeches(1));
+
+    // then
+    expect(scene.isHeard()).toBe(true);
+  });
+
+  it('답변이 끝났을 때 들을 줄이 남아 있으면 VEILED에 머문다', () => {
+    // given
+    const scene = createWaitingScene();
+    scene.arrive(createSpeeches(1));
+    scene.hearNext();
+
+    // when
+    scene.receive(createSpeeches(2));
+
+    // then
+    expect(scene.getStatus()).toBe('VEILED');
+  });
+
+  it('한 번에 보기를 누르면 대사가 더 도착해도 HEARD에 머문다', () => {
+    // given
+    const scene = createWaitingScene();
+    scene.arrive(createSpeeches(1));
+    scene.hearAll();
+
+    // when
+    scene.arrive(createSpeeches(2));
+    scene.receive(createSpeeches(3));
+
+    // then
+    expect(scene.isHeard()).toBe(true);
+  });
+});
+
 describe('대사를 들을 때', () => {
   it('들을 줄이 남아 있으면 VEILED에 머문다', () => {
     // given

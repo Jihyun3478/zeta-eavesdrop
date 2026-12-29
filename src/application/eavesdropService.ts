@@ -12,6 +12,7 @@ export type EavesdropState = {
   status: SceneStatus;
   speeches: Speeches;
   heardCount: number;
+  isReplyArriving: boolean;
   mood: Mood;
 };
 
@@ -26,6 +27,7 @@ export class EavesdropService {
   ) {
     this.chatLog.onSent((message) => this.send(message));
     this.chatLog.onReplyRestarted(() => this.restart());
+    this.chatLog.onReplyArrived((speeches) => this.arrive(speeches));
     this.chatLog.onReplyFinished((speeches) => this.receive(speeches));
   }
 
@@ -38,6 +40,7 @@ export class EavesdropService {
       status: this.scene.getStatus(),
       speeches: this.scene.getSpeeches(),
       heardCount: this.scene.getHeardCount(),
+      isReplyArriving: this.scene.isReplyArriving(),
       mood: this.mood,
     };
   }
@@ -99,6 +102,11 @@ export class EavesdropService {
 
   private restart(): void {
     this.scene.regenerate();
+    this.applyStatus();
+  }
+
+  private arrive(speeches: Speeches): void {
+    this.scene.arrive(speeches);
     this.applyStatus();
   }
 
