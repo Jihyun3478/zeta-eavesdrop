@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "문틈 for zeta (비공식)",
+  "description": "내가 없는 사이, 나를 두고 하는 이야기를 엿듣는다.",
+  "version": "1.0.0",
+  "content_scripts": [
+    {
+      "matches": ["https://frame.pingpong.ai/*"],
+      "all_frames": true,
+      "js": ["frame.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
