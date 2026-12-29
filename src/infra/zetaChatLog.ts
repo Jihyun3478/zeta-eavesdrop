@@ -9,6 +9,7 @@ const NO_INDEX = -1;
 export class ZetaChatLog implements ChatLog {
   private log: Element | null = null;
   private sentIndex = NO_INDEX;
+  private sentMessage = '';
   private writingIndex = NO_INDEX;
   // 다 만들어진 엿듣기 답변의 번호
   private finishedIndex = NO_INDEX;
@@ -121,13 +122,20 @@ export class ZetaChatLog implements ChatLog {
   }
 
   private changeRoom(log: Element | null, messages: ZetaMessage[]): void {
-    const isFirstRoom = this.log === null;
     this.log = log;
-    this.sentIndex = this.findLastMine(messages)?.getIndex() ?? NO_INDEX;
-    this.finishedIndex = NO_INDEX;
-    if (!isFirstRoom) {
-      this.handleReplyGone();
+    const mine = this.findLastMine(messages);
+    if (this.isSameRoom(mine)) {
+      return;
     }
+    this.sentIndex = mine?.getIndex() ?? NO_INDEX;
+    this.sentMessage = mine?.readText() ?? '';
+    this.finishedIndex = NO_INDEX;
+    this.handleReplyGone();
+  }
+
+  // 같은 방에서도 제타가 목록을 새로 만들 수 있다. 내가 마지막으로 보낸 글이 그대로면 같은 방으로 본다.
+  private isSameRoom(mine: ZetaMessage | undefined): boolean {
+    return mine !== undefined && mine.getIndex() === this.sentIndex && mine.readText() === this.sentMessage;
   }
 
   private checkSent(messages: ZetaMessage[]): void {
@@ -136,9 +144,10 @@ export class ZetaChatLog implements ChatLog {
       return;
     }
     this.sentIndex = mine.getIndex();
+    this.sentMessage = mine.readText();
     this.finishedIndex = NO_INDEX;
     this.arrivedCount = 0;
-    this.handleSent(mine.readText());
+    this.handleSent(this.sentMessage);
   }
 
   // hasAnswer()는 대화방의 마지막 답변만 true다. 그래서 위로 스크롤한 것과 답변이 사라진 것을 구분할 수 있다.
@@ -175,9 +184,15 @@ export class ZetaChatLog implements ChatLog {
     if (index !== this.writingIndex) {
       return;
     }
+
+    // 이미 도착한 대사보다 적게 읽히면 제타가 화면을 아직 다 그리지 않은 것이라, 다음 변화를 기다린다.
+    const speeches = last.readSpeeches();
+    if (speeches.count() < this.arrivedCount) {
+      return;
+    }
     this.writingIndex = NO_INDEX;
     this.finishedIndex = index;
-    this.handleReplyFinished(last.readSpeeches());
+    this.handleReplyFinished(speeches);
   }
 
   private startAgain(index: number): void {

@@ -35,8 +35,10 @@ export class ZetaMessage {
     return this.findAnswer().querySelector(WRITING_SELECTOR) !== null;
   }
 
+  // 끝난 답변에도 오른쪽 정렬 표시가 있고, .swiper-slide-active는 조금 늦게 붙을 수 있다. 그래서 슬라이드가 있는지로 가려낸다.
   isMine(): boolean {
-    return this.element.querySelector(RIGHT_ALIGNED_SELECTOR) !== null && !this.hasAnswer();
+    const hasSlide = this.element.querySelector(SLIDE_SELECTOR) !== null;
+    return this.element.querySelector(RIGHT_ALIGNED_SELECTOR) !== null && !hasSlide;
   }
 
   // clarities에는 이미 들은 줄이 얼마나 또렷한지 들어 있다. 나머지 줄은 모두 가린다.
@@ -118,7 +120,9 @@ export class ZetaMessage {
 
   // 가장 최근에 만든 답변. 처음 받는 답변은 만드는 동안 슬라이드가 없어서 메시지 전체를 본다.
   private findAnswer(): Element {
-    return [...this.element.querySelectorAll(SLIDE_SELECTOR)].at(-1) ?? this.element;
+    const slides = [...this.element.querySelectorAll(SLIDE_SELECTOR)];
+    // 답변이 끝나는 순간에는 맨 뒤의 슬라이드가 비어 있을 수 있어서, 말풍선이 있는 슬라이드만 본다.
+    return slides.filter((slide) => slide.querySelector(CHAT_SELECTOR) !== null).at(-1) ?? this.element;
   }
 
   private clearFocus(): void {
