@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { createProbeSentence, isEavesdropping, MORE_SENTENCE, OPEN_SENTENCE, RETURN_SENTENCE } from './sentence';
+import {
+  createOpenSentence,
+  createProbeSentence,
+  isEavesdropping,
+  type Mood,
+  MORE_SENTENCE,
+  RETURN_SENTENCE,
+} from './sentence';
 import { Speech } from './speech';
 
 const NARRATION = /^\*[^*\n]+\*$/;
+const MOODS: Mood[] = ['FREE', 'WORRY', 'COMPLAINT', 'SECRET', 'AFFECTION'];
 
 describe('입력창에 넣는 문장', () => {
   it('떠보기 문장에는 들은 말과 그 말을 한 사람이 들어간다', () => {
@@ -19,12 +27,12 @@ describe('입력창에 넣는 문장', () => {
     );
   });
 
-  it('네 문장 모두 처음부터 끝까지 별표로 감싼 지문 하나다', () => {
+  it('모든 문장은 처음부터 끝까지 별표로 감싼 지문 하나다', () => {
     // given
     const probeSentence = createProbeSentence(Speech.of('도하', '방금 *표정*\n봤어?'));
 
     // when
-    const sentences = [OPEN_SENTENCE, MORE_SENTENCE, RETURN_SENTENCE, probeSentence];
+    const sentences = [...MOODS.map(createOpenSentence), MORE_SENTENCE, RETURN_SENTENCE, probeSentence];
 
     // then
     sentences.forEach((sentence) => expect(sentence).toMatch(NARRATION));
@@ -32,9 +40,20 @@ describe('입력창에 넣는 문장', () => {
 });
 
 describe('보낸 글이 엿듣기인지 알아보기', () => {
+  it('어떤 분위기를 골라도 엿듣기다', () => {
+    // given
+    const messages = MOODS.map(createOpenSentence);
+
+    // when
+    const results = messages.map(isEavesdropping);
+
+    // then
+    expect(results).toEqual([true, true, true, true, true]);
+  });
+
   it('엿듣기 문장이나 더 듣는 문장이 담겨 있으면 엿듣기다', () => {
     // given
-    const messages = [`외투를 두고 왔네. ${OPEN_SENTENCE}`, MORE_SENTENCE];
+    const messages = [`외투를 두고 왔네. ${createOpenSentence('FREE')}`, MORE_SENTENCE];
 
     // when
     const results = messages.map(isEavesdropping);

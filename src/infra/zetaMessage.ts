@@ -1,6 +1,7 @@
 import { Speech } from '@/domain/speech';
 import { Speeches } from '@/domain/speeches';
 
+import { enlargePhotoUrl } from './zetaPhoto';
 import {
   ACTION_TAG,
   ANSWER_SELECTOR,
@@ -56,7 +57,11 @@ export class ZetaMessage {
   }
 
   readSpeeches(): Speeches {
-    return Speeches.from(this.findSpeechLines().map((line) => Speech.of(this.readSpeaker(line), this.readWords(line))));
+    return Speeches.from(
+      this.findSpeechLines().map((line) =>
+        Speech.of(this.readSpeaker(line), this.readWords(line), this.readPhotoUrl(line)),
+      ),
+    );
   }
 
   // 행동 묘사만 있는 말풍선과 내레이션을 뺀, 엿들을 수 있는 줄
@@ -74,6 +79,12 @@ export class ZetaMessage {
   private readSpeaker(line: Element): string {
     const speechBox = line.closest(SPEECH_BOX_SELECTOR);
     return speechBox?.querySelector(SPEAKER_SELECTOR)?.textContent.trim() ?? '';
+  }
+
+  // 프로필 사진은 이름과 말풍선을 감싼 상자 바로 앞에 있다.
+  private readPhotoUrl(line: Element): string {
+    const photoBox = line.closest(SPEECH_BOX_SELECTOR)?.previousElementSibling;
+    return enlargePhotoUrl(photoBox?.querySelector('img')?.src ?? '');
   }
 
   private readWords(line: Element): string {

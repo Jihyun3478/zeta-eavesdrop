@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { type SceneStatus } from '@/domain/eavesdropScene';
-import { MORE_SENTENCE, OPEN_SENTENCE } from '@/domain/sentence';
+import { createOpenSentence, MORE_SENTENCE } from '@/domain/sentence';
 import { Speech } from '@/domain/speech';
 import { Speeches } from '@/domain/speeches';
 
@@ -25,6 +25,8 @@ beforeEach(() => {
     status = state.status;
   });
 });
+
+const OPEN_SENTENCE = createOpenSentence('FREE');
 
 describe('문틈 버튼을 눌렀을 때', () => {
   it('입력창에 엿듣기 문장을 넣고 READY가 된다', () => {
@@ -151,6 +153,53 @@ describe('가린 대사를 드러낼 때', () => {
     // then
     expect(chatLog.isVeiled()).toBe(false);
     expect(status).toBe('IDLE');
+  });
+});
+
+describe('엿들을 분위기를 고를 때', () => {
+  beforeEach(() => {
+    service.open();
+  });
+
+  it('고르지 않으면 자유롭게 이야기하는 문장이 들어 있다', () => {
+    // when
+    const message = chatInput.read();
+
+    // then
+    expect(message).toBe(OPEN_SENTENCE);
+    expect(service.getState().mood).toBe('FREE');
+  });
+
+  it('여러 번 골라도 마지막에 고른 문장 하나만 남는다', () => {
+    // when
+    service.chooseMood('WORRY');
+    service.chooseMood('SECRET');
+
+    // then
+    expect(chatInput.read()).toBe(createOpenSentence('SECRET'));
+    expect(service.getState().mood).toBe('SECRET');
+  });
+
+  it('유저가 고친 문장은 지우지 않고 새 문장을 뒤에 붙인다', () => {
+    // given
+    chatInput.replace(OPEN_SENTENCE, '*내가 고친 문장*');
+
+    // when
+    service.chooseMood('WORRY');
+
+    // then
+    expect(chatInput.read()).toBe(`*내가 고친 문장*${createOpenSentence('WORRY')}`);
+  });
+
+  it('닫으면 고른 문장을 지운다', () => {
+    // given
+    service.chooseMood('COMPLAINT');
+
+    // when
+    service.close();
+
+    // then
+    expect(chatInput.read()).toBe('');
   });
 });
 

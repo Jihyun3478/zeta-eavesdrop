@@ -127,7 +127,47 @@ button:focus-visible {
   }
 }
 
-/* 문이 있는 화면. 평소에는 14도, 듣는 동안에는 62도 열린다. */
+/* 엿들을 분위기를 고르는 화면 */
+.picker {
+  padding: 16px 16px 14px 18px;
+}
+
+.picker b {
+  display: block;
+  padding-right: 40px;
+}
+
+.hint {
+  color: #c4c4c6;
+  font-size: 13px;
+}
+
+.moods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.mood {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--chip);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mood:hover {
+  background: var(--press);
+}
+
+.mood[aria-pressed='true'] {
+  background: #604ece;
+}
+
+/* 문이 있는 화면. 평소에는 14도, 듣는 동안에는 얼굴이 보이도록 76도 열린다. */
 .stage {
   --angle: 14deg;
   --glow: 0.35;
@@ -138,7 +178,7 @@ button:focus-visible {
 }
 
 .stage[data-listening='true'] {
-  --angle: 62deg;
+  --angle: 76deg;
   --glow: 1;
 }
 
@@ -196,91 +236,98 @@ button:focus-visible {
 .leaf {
   position: absolute;
   inset: 0;
-  background: var(--raised);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 26px 14px 14px;
+  background: #323234;
+  box-shadow:
+    inset -2px 0 0 #4a4a4d,
+    inset 1px 1px 0 #3f3f42;
   transform: rotateY(var(--angle));
   transform-origin: 0 50%;
   transition: transform 0.34s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.leaf::before {
-  position: absolute;
-  inset: 16px 26px 16px 16px;
-  background:
-    linear-gradient(var(--card), var(--card)) 0 0 / 100% 40% no-repeat,
-    linear-gradient(var(--card), var(--card)) 0 100% / 100% 50% no-repeat;
-  content: '';
+/* 문짝의 움푹 들어간 판 */
+.board {
+  flex: 3;
+  border-radius: 2px;
+  background: #29292b;
+  box-shadow:
+    inset 0 2px 3px #0000008c,
+    0 1px 0 #47474a;
 }
 
+.board:first-child {
+  flex: 2;
+}
+
+/* 손잡이 */
 .leaf::after {
   position: absolute;
   top: 50%;
-  right: 9px;
-  width: 8px;
-  height: 8px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  background: var(--dim);
+  background: #c9c9cd;
+  box-shadow:
+    0 2px 3px #00000080,
+    0 0 0 3px #29292b;
   content: '';
 }
 
-/* 틈으로는 지금 말하는 한 사람의 그림자만 보인다. 말하는 사람에 따라 세 가지 모양을 쓴다. */
-.folk {
+/* 열린 문짝에 얼굴이 가려지지 않도록 왼쪽을 조금 비운다. */
+.person {
   position: absolute;
-  right: 6px;
-  bottom: 0;
-  width: 54px;
-  height: 108px;
+  inset: 0 0 0 18%;
   opacity: 0;
   transition: opacity 0.2s;
 }
 
-.stage[data-listening='true'] .folk {
+.stage[data-listening='true'] .person {
   opacity: 1;
   animation: lean 0.36s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.folk::before,
-.folk::after {
+.person img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 문 쪽은 어둡고 가장자리에는 방 안의 빛이 돈다. */
+.person:not(.shadow)::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0b0716b3, transparent 45%);
+  box-shadow: inset 0 0 18px #5f2cf580;
+  content: '';
+}
+
+.shadow::before,
+.shadow::after {
   position: absolute;
   background: #1a1330;
   content: '';
 }
 
-.folk::before {
-  top: 6px;
-  left: 16px;
-  width: 24px;
-  height: 28px;
+.shadow::before {
+  top: 38px;
+  right: 33px;
+  width: 34px;
+  height: 40px;
   border-radius: 50%;
 }
 
-.folk::after {
-  top: 37px;
-  right: 0;
+.shadow::after {
+  top: 84px;
+  right: 11px;
   bottom: 0;
-  left: 2px;
-  border-radius: 23px 21px 0 0;
-}
-
-.folk1 {
-  height: 96px;
-}
-
-.folk1::before {
-  top: 3px;
-  left: 13px;
-  width: 30px;
-  height: 35px;
-  border-radius: 50% 50% 38% 38%;
-}
-
-.folk2 {
-  width: 60px;
-  height: 86px;
-}
-
-.folk2::before {
-  left: 19px;
-  box-shadow: 0 -13px 0 -7px #1a1330;
+  width: 78px;
+  border-radius: 34px 34px 0 0;
 }
 
 @keyframes lean {
@@ -303,8 +350,11 @@ button:focus-visible {
 .say b {
   display: block;
   margin-bottom: 4px;
+  overflow: hidden;
   font-size: 19px;
   line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .say span {
@@ -348,6 +398,19 @@ button:focus-visible {
 }
 
 @media (max-width: 420px) {
+  .shadow::before {
+    right: 21px;
+  }
+
+  .shadow::after {
+    right: 6px;
+    width: 64px;
+  }
+
+  .mood {
+    padding: 0 12px;
+  }
+
   .frame {
     left: 16px;
     width: 92px;

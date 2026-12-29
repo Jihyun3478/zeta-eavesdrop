@@ -11,14 +11,16 @@ export class Speech {
   private constructor(
     private readonly speaker: string,
     private readonly words: string,
+    private readonly photoUrl: string,
   ) {
     if (speaker.trim() === '' || words.trim() === '') {
       throw new InvalidSpeechError();
     }
   }
 
-  static of(speaker: string, words: string): Speech {
-    return new Speech(speaker, words);
+  // 사진이 없는 인물도 있어서 photoUrl은 비어 있을 수 있다.
+  static of(speaker: string, words: string, photoUrl = ''): Speech {
+    return new Speech(speaker, words, photoUrl);
   }
 
   getSpeaker(): string {
@@ -27,6 +29,10 @@ export class Speech {
 
   getWords(): string {
     return this.words;
+  }
+
+  getPhotoUrl(): string {
+    return this.photoUrl;
   }
 
   quote(): string {

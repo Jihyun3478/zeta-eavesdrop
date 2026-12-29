@@ -1,5 +1,5 @@
 import { EavesdropScene, type SceneStatus } from '@/domain/eavesdropScene';
-import { isEavesdropping, OPEN_SENTENCE } from '@/domain/sentence';
+import { createOpenSentence, DEFAULT_MOOD, isEavesdropping, type Mood } from '@/domain/sentence';
 import { type Speeches } from '@/domain/speeches';
 
 import { type ChatInput } from './chatInput';
@@ -12,10 +12,12 @@ export type EavesdropState = {
   status: SceneStatus;
   speeches: Speeches;
   heardCount: number;
+  mood: Mood;
 };
 
 export class EavesdropService {
   private readonly scene = new EavesdropScene();
+  private mood = DEFAULT_MOOD;
   private handleChanged: (state: EavesdropState) => void = () => {};
 
   constructor(
@@ -36,12 +38,23 @@ export class EavesdropService {
       status: this.scene.getStatus(),
       speeches: this.scene.getSpeeches(),
       heardCount: this.scene.getHeardCount(),
+      mood: this.mood,
     };
   }
 
   open(): void {
-    this.chatInput.append(OPEN_SENTENCE);
+    this.mood = DEFAULT_MOOD;
+    this.chatInput.append(createOpenSentence(this.mood));
     this.scene.prepare();
+    this.applyStatus();
+  }
+
+  chooseMood(mood: Mood): void {
+    if (mood === this.mood) {
+      return;
+    }
+    this.changeSentence(createOpenSentence(this.mood), createOpenSentence(mood));
+    this.mood = mood;
     this.applyStatus();
   }
 
@@ -67,7 +80,16 @@ export class EavesdropService {
   close(): void {
     this.scene.close();
     this.applyStatus();
-    this.chatInput.replace(OPEN_SENTENCE, '');
+    this.chatInput.replace(createOpenSentence(this.mood), '');
+  }
+
+  // 유저가 문장을 이미 고쳤다면 건드리지 않고 뒤에 붙인다.
+  private changeSentence(before: string, after: string): void {
+    if (this.chatInput.read().includes(before)) {
+      this.chatInput.replace(before, after);
+      return;
+    }
+    this.chatInput.append(after);
   }
 
   private send(message: string): void {

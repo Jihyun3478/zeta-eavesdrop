@@ -4,9 +4,9 @@ import { createPortal } from 'react-dom';
 import { type EavesdropService } from '@/application/eavesdropService';
 
 import { Door } from './Door';
+import { MoodPicker } from './MoodPicker';
 
 const TITLES = {
-  READY: '보내면 엿듣기가 시작돼요',
   WAITING: '안에서 말소리가 들려요',
   HEARD: '다 들었어요',
 };
@@ -38,9 +38,9 @@ export function App({ service, buttonRoot }: AppProps) {
 
   return (
     <section className="panel" data-status={status} aria-label="문틈">
-      {status === 'VEILED' ? (
-        <Door service={service} state={state} />
-      ) : (
+      {status === 'READY' && <MoodPicker selectedMood={state.mood} onChoose={(mood) => service.chooseMood(mood)} />}
+      {status === 'VEILED' && <Door service={service} state={state} />}
+      {(status === 'WAITING' || status === 'HEARD') && (
         <div className="band">
           <GapIcon />
           <b>{TITLES[status]}</b>
